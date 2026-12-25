@@ -326,7 +326,7 @@ test('the query names the error kind before the tool, and is bounded', () => {
   // session uses `bash`, so a query of bare tool names would rank nothing.
   assert.equal(
     queryForFailure({ kinds: ['not-found'], tools: ['bash'] }),
-    'ENOENT 找不到文件 not-found bash',
+    'ENOENT file not found not-found bash',
   )
   assert.equal(queryForFailure({ kinds: ['a', 'b', 'c'], tools: ['x', 'y', 'z', 'w'] }), 'w x y')
   assert.equal(queryForFailure({ kinds: [], tools: [] }), null)

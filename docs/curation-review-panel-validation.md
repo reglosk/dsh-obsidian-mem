@@ -92,8 +92,8 @@ a review package:
   document cap is 24,000 chars, but the byte ceiling binds first; the assembler
   trims candidate body → target body → source lines and marks each clip
   (`…（已截断）` / `… (truncated)`).
-- **健康 review card** (spec A2): 20 pending rows × 2 CJK paths + 6 recent
-  decisions = card **10,267 B**, whole 健康 answer **11,000 B** (32 KiB ceiling).
+- **Health review card** (spec A2): 20 pending rows × 2 CJK paths + 6 recent
+  decisions = card **10,267 B**, whole Health answer **11,000 B** (32 KiB ceiling).
   The frozen row bounds win over the design's "well under 8 KiB" estimate; the
   hard 32 KiB ceiling and trim order are tested.
 - **Auto-review bounds** (code constants): 3 proposals/pass, oldest-first; judge
@@ -179,7 +179,7 @@ README.zh.md c5378339c94190bd7cbf51b8a6b8f34c2da079e3
 - **`reconciled` is service-only** (spec A1): the trigger discards the curation
   result and `mem_admin(action="curation")` does not expose the counter; the tool
   surface stays closed.
-- **健康 review card can reach ~10.3 KiB** vs the design's "≤ 8 KiB" sentence
+- **Health review card can reach ~10.3 KiB** vs the design's "≤ 8 KiB" sentence
   (spec A2): frozen row bounds win; the 32 KiB hard ceiling and trim order are
   tested.
 - **M8's 409** for a non-executable operation kind is spec A5; the frozen table's
@@ -228,7 +228,7 @@ tool surface, and does not implement volatile semantics.
   `dsh-obsidian-mem`; the form is generated from the host schema (boolean,
   enum, integer/number with bounds, string, stringArray), grouped by dotted path
   prefix, bilingual labels, defaults hints, inline range/integer and
-  distill-pair validation, dirty tracking, 恢复默认/刷新, reason-aware read-only
+  distill-pair validation, dirty tracking, Reset defaults / Refresh, reason-aware read-only
   banners (`layer-override` names `$DSH_HOME/cordis.patch.yml` and the
   migration; `config-invalid`/readError shows the error and offers no save).
 - `lib/config.js` gained one `CONFIG_RANGES` table (11 bounded fields) shared by
@@ -330,8 +330,8 @@ that layer outranks the profile, so the route correctly answered `writable:false
 reason:'layer-override'` and the client correctly disabled the controls. The plugin code
 was not broken; the installed config location was.
 
-**Migration (operator action, explicit owner consent).** The owner chose "迁移到 profile
-层，现在帮我做" when asked. `/tmp/migrate-obsidian-config.mjs --apply` then:
+**Migration (operator action, explicit owner consent).** The owner chose "migrate to the profile
+layer, please do it now" when asked. `/tmp/migrate-obsidian-config.mjs --apply` then:
 
 - backed the home patch up to `~/.dsh/cordis.patch.yml.bak-2026-11-07T13-19-14`
   (1,359 B, mode 600) and replaced the file with the four general comment lines, a note

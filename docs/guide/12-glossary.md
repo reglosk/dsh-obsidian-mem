@@ -1,158 +1,154 @@
-# 12 术语表
+# 12 Glossary
 
-## 核心对象
+## Core objects
 
-| 术语 | 英文 | 含义 |
+| Term | English | Meaning |
 |---|---|---|
-| 会话 | session | 一段连续对话，有独立 id |
-| 回合 | turn | 一次请求与响应的完整过程 |
-| 项目绑定 | binding | 工作目录到 vault 项目目录的对应关系 |
-| 指针 | pointer | 仓库根的 `.obsidian-mem` 文件，四个字段 |
-| 项目标识 | `projectId` | UUIDv4，项目的稳定身份 |
-| vault | vault | 存放全部 Markdown 笔记的本地目录 |
+| 会话 | session | A continuous conversation with its own id |
+| 回合 | turn | One complete request and response |
+| 项目绑定 | binding | The mapping from a working directory to a vault project directory |
+| 指针 | pointer | The `.obsidian-mem` file at the repository root, with four fields |
+| 项目标识 | `projectId` | UUIDv4, the stable identity of a project |
+| vault | vault | The local directory that holds all Markdown notes |
 | 项目目录 | project directory | `Projects/<slug>--<id8>/` |
-| hub | hub / MOC | 项目首页 `index.md`，记忆入口 |
-| frontmatter | frontmatter | Markdown 文件开头的 YAML 元数据 |
-| 属性 | property | frontmatter 中的一个键，例如 `status` |
+| hub | hub / MOC | The project home page `index.md`, the entry point to memory |
+| frontmatter | frontmatter | YAML metadata at the top of a Markdown file |
+| 属性 | property | One key in frontmatter, for example `status` |
 
-## 写入与恢复
+## Writes and recovery
 
-| 术语 | 英文 | 含义 |
+| Term | English | Meaning |
 |---|---|---|
-| 事务 | transaction | 一组要么全成功、要么全回滚的文件修改 |
-| 回执 | receipt | 一次写入或一个 job 的持久记录 |
-| 快照 | snapshot | 修改前保存的旧字节，放在 `_meta/.history/` |
-| 引导 | bootstrap | 第一次绑定后创建 vault 骨架 |
-| 幂等 | idempotent | 同一操作重复执行，结果与原结果相同 |
-| 取代 | supersede | 用新笔记替换旧结论，旧笔记保留 |
-| 争议 | contested | 两条结论冲突，等待人判断 |
-| 所有权 | ownership | 判断插件能否修改一个文件的依据 |
-| 热层 | hot layer | `_meta/hot.md`，每次会话注入 |
-| 温层 | warm layer | vault 其余笔记，按需检索 |
-| 冷层 | cold layer | `Daily/` 日志，只搜索不注入 |
+| 事务 | transaction | A group of file changes that either all succeed or all roll back |
+| 回执 | receipt | A durable record of one write or one job |
+| 快照 | snapshot | Old bytes saved before a change, in `_meta/.history/` |
+| 引导 | bootstrap | Creating the vault skeleton after the first binding |
+| 幂等 | idempotent | Repeating the same operation gives the same result |
+| 取代 | supersede | Replace an old conclusion with a new note; the old note is kept |
+| 争议 | contested | Two conclusions conflict and wait for a person to judge |
+| 所有权 | ownership | The basis for deciding whether the plugin may modify a file |
+| 热层 | hot layer | `_meta/hot.md`, injected at every session |
+| 温层 | warm layer | The rest of the vault notes, retrieved on demand |
+| 冷层 | cold layer | `Daily/` logs, searched but not injected |
 
-## 检索与整理
+## Retrieval and curation
 
-| 术语 | 英文 | 含义 |
+| Term | English | Meaning |
 |---|---|---|
-| 简报 | brief | 会话开始时注入的一页上下文 |
-| 逐轮检索 | recall | 每个新提问时注入的相关笔记索引 |
-| 捕获 | capture | 把完成的回合写成 pending job |
-| 蒸馏 | distillation | 用模型把回合转成候选笔记 |
-| 整理 | curation | 只读 Markdown 的重复检查与记忆视图 |
-| 提案 | proposal | 停放中的候选，等待评审决定 |
-| 索引 | index | SQLite FTS5 搜索缓存，可重建 |
-| FTS5 | FTS5 | SQLite 的全文搜索模块 |
-| MOC | Map of Content | 内容地图，即项目 hub |
+| 简报 | brief | One page of context injected at session start |
+| 逐轮检索 | recall | An index of relevant notes injected at each new prompt |
+| 捕获 | capture | Write a completed turn as a pending job |
+| 蒸馏 | distillation | Use a model to turn a turn into candidate notes |
+| 整理 | curation | Duplicate checking and memory views over read-only Markdown |
+| 提案 | proposal | A parked candidate waiting for a review decision |
+| 索引 | index | SQLite FTS5 search cache, rebuildable |
+| FTS5 | FTS5 | SQLite's full-text search module |
+| MOC | Map of Content | A map of content, that is, the project hub |
 
-## 工具与宿主
+## Tools and host
 
-| 术语 | 英文 | 含义 |
+| Term | English | Meaning |
 |---|---|---|
-| DSH | DeepSeek Harness | 运行这个插件的宿主 |
-| Cordis | Cordis | DSH 的插件框架 |
-| MCP | Model Context Protocol | Codex 侧的工具协议 |
-| 工具面 | tool surface | 六个 `mem_*` 工具 |
+| DSH | DeepSeek Harness | The host that runs this plugin |
+| Cordis | Cordis | DSH's plugin framework |
+| MCP | Model Context Protocol | The tool protocol on the Codex side |
+| 工具面 | tool surface | The six `mem_*` tools |
 | 数据根 | data root | `$DSH_HOME/data/obsidian-mem/` |
-| 工作树 | worktree | 同一仓库的另一个检出目录 |
-| ADR | Architecture Decision Record | 架构决策记录 |
-| STE | ASD-STE100 | 受控英语写作标准 |
+| 工作树 | worktree | Another checkout directory of the same repository |
+| ADR | Architecture Decision Record | Architecture decision record |
+| STE | ASD-STE100 | A controlled English writing standard |
 
-## 常见问题
+## Frequently asked questions
 
-### 1. 必须安装 Obsidian 吗？
+### 1. Is Obsidian required?
 
-不必须。
-vault 是普通 Markdown 目录，任何编辑器都能读。
-Obsidian 只提供阅读体验和双链导航。
+Not required.
+The vault is an ordinary Markdown directory that any editor can read.
+Obsidian only provides the reading experience and bidirectional-link navigation.
 
-### 2. 可以把 vault 放在 iCloud 或 Dropbox 吗？
+### 2. Can the vault be in iCloud or Dropbox?
 
-不可以。
-按需下载的占位符会让读取失败或阻塞。
-插件会以 `vault-cloud-managed` 拒绝读写。
-把 vault 放在本地磁盘，再用带版本的工具备份。
+No.
+On-demand download placeholders make reads fail or block.
+The plugin rejects reads and writes with `vault-cloud-managed`.
+Keep the vault on a local disk and back it up with a versioned tool.
 
-### 3. 多个仓库能共用一个 vault 吗？
+### 3. Can multiple repositories share one vault?
 
-可以。
-每个项目有独立目录，注册表记录全部项目。
-写锁按整个 vault 生效，两个项目不会交错写共享文件。
+Yes.
+Each project has its own directory, and the registry records all projects.
+The write lock applies to the whole vault, so two projects will not interleave writes to shared files.
 
-### 4. 换电脑怎么办？
+### 4. How do I move to a new computer?
 
-克隆仓库，复制 vault，把新机器的 `vaultPath` 指向它。
-指针不含绝对路径，`projectId` 保持不变。
-如果只搬仓库不搬 vault，项目会重新 bootstrap。
+Clone the repository, copy the vault, and point the new machine's `vaultPath` at it.
+The pointer contains no absolute path, and `projectId` stays the same.
+If you move only the repository and not the vault, the project bootstraps again.
 
-### 5. 误删笔记能恢复吗？
+### 5. Can I recover a note deleted by mistake?
 
-插件从不删除笔记。
-恢复取决于你的备份：Git、Time Machine 或 vault 副本。
-`_meta/.history/` 只保存事务快照，不是完整备份。
+The plugin never deletes notes.
+Recovery depends on your backup: Git, Time Machine, or a vault copy.
+`_meta/.history/` holds only transaction snapshots; it is not a complete backup.
 
-### 6. 刚写的内容为什么搜不到？
+### 6. Why can't I find content I just wrote?
 
-搜索默认读索引。
-索引未刷新时，先运行 `mem_admin(action="index")` 查看状态。
-如果索引损坏，用 `rebuild=true` 重建。
+Search reads the index by default.
+When the index has not refreshed, first run `mem_admin(action="index")` to check its status.
+If the index is corrupt, rebuild it with `rebuild=true`.
 
-### 7. 整理提案会自动应用吗？
+### 7. Are curation proposals applied automatically?
 
-整理本身不应用提案：合并、取代、归档都会改变事实。
-决定有三条路：面板 **健康 → 待审阅**、评审命令 `dsh-obsidian-mem-review`，以及插件内置
-的自动审阅器（`autoReview` 默认开启；需配置 `distill.provider` + `distill.model`，由
-DSH 宿主自动整理回合触发，只对置信度 ≥ 0.8 的可执行提案生效）。只读 finding 不会被
-应用，扫描在它不再复现时把它退场。
+Curation itself does not apply proposals: merging, superseding, and archiving all change the facts.
+There are three ways to decide: the panel's **Health → Pending review**, the review command `dsh-obsidian-mem-review`, and the plugin's built-in automatic reviewer (`autoReview` is on by default; it needs `distill.provider` + `distill.model` configured, is triggered by a DSH host automatic curation turn, and applies only to executable proposals with confidence ≥ 0.8). Read-only findings are not applied; the scan retires them when they no longer reproduce.
 
-### 8. agent 能代替我批准提案吗？
+### 8. Can an agent approve proposals on my behalf?
 
-不能。
-没有任何工具，也没有任何 `mem_admin` 动作、参数或枚举值可以批准或拒绝提案。
-内置的自动审阅器是插件内部的、有界的，每个决定都记录 `decidedBy`（自动决定另记
-模型 id）；它不是 agent 可以调用的工具。
-评审命令要求真实终端和逐字输入。
+No.
+No tool, and no `mem_admin` action, parameter, or enum value can approve or reject a proposal.
+The built-in automatic reviewer is internal to the plugin and bounded; each decision records `decidedBy` (automatic decisions also record the model id), and it is not a tool the agent can call.
+The review command requires a real terminal and literal input.
 
-### 9. 蒸馏会把什么发给模型？
+### 9. What does distillation send to the model?
 
-只发白名单投影：
+Only a whitelisted projection:
 
-- 用户消息
-- 最终助手文本
-- 工具名与成功/失败标记
-- 有上限的路径和行号
+- User messages
+- Final assistant text
+- Tool names and success/failure markers
+- Paths and line numbers with a cap
 
-启用 `distill.learnHabits` 时，还会附带有限的项目习惯上下文。
-不发插件注入、推理块、原始工具输出、工具参数和凭据。
-细节见 [README 隐私边界](../../README.zh.md#隐私边界)。
+When `distill.learnHabits` is enabled, a limited project-habit context is also attached.
+It does not send plugin injections, reasoning blocks, raw tool output, tool arguments, or credentials.
+See [README privacy boundary](../../README.zh.md#隐私边界) for details.
 
-### 10. 卸载插件后 vault 还能读吗？
+### 10. Can I still read the vault after uninstalling the plugin?
 
-能。
-vault 是纯 Markdown，不依赖 DSH。
-卸载后失去自动注入和工具，但文件仍在。
+Yes.
+The vault is plain Markdown and does not depend on DSH.
+After uninstalling, you lose automatic injection and the tools, but the files remain.
 
-### 11. 为什么写入被拒绝为 `human-owned`？
+### 11. Why is a write rejected as `human-owned`?
 
-目标笔记的 `trust` 是 `owner`。
-这表示文件属于人，插件不能改写。
-把新结论写到相邻笔记或 `Inbox/`，再链接到原笔记。
+The target note's `trust` is `owner`.
+This means the file belongs to a person and the plugin cannot rewrite it.
+Write the new conclusion to an adjacent note or `Inbox/`, then link to the original note.
 
-### 12. 怎么先关闭自动写入？
+### 12. How do I turn off automatic writes first?
 
-三种方式，作用不同：
+There are three ways, with different effects:
 
-| 配置 | 关闭什么 |
+| Setting | What it turns off |
 |---|---|
-| `autoCapture: false` | 停止捕获新回合 |
-| `distill.dryRun: true` | 保留蒸馏，只写回执 |
-| `autoCurate: false` | 停止自动整理 |
+| `autoCapture: false` | Stops capturing new turns |
+| `distill.dryRun: true` | Keeps distillation but writes only a receipt |
+| `autoCurate: false` | Stops automatic curation |
 
-改完都要重启宿主。
+After any change, restart the host.
 
-## 版本
+## Version
 
-- 文档对应版本：0.2.0
-- 代码基线：`3947363`
+- Documented version: 0.2.0
+- Code baseline: `3947363`
 
-返回目录：[README](README.md)
+Back to contents: [README](README.md)

@@ -1,108 +1,108 @@
-# 写作规范与自检
+# Writing standard and self-check
 
-本套文档按 ASD-STE100 的思路写作。
-STE 是英文受控语言标准。正文用中文。
-我们把 STE 的规则换算成中文阈值，再逐项测量。
-目标：达到 80% 的等价程度。
+This documentation set is written along the lines of ASD-STE100.
+STE is an English controlled-language standard. The body text is in Chinese.
+We convert the STE rules into Chinese thresholds and then measure each one.
+Goal: reach 80% equivalence.
 
-本页不声明认证。
+This page makes no certification claim.
 
-## STE 的两个部分
+## The two parts of STE
 
-ASD-STE100 包含两部分：
+ASD-STE100 has two parts:
 
-- 写作规则：词、名词串、动词、句子、段落、标点。
-- 受控词典：约 900 个 approved words。
+- Writing rules: words, noun clusters, verbs, sentences, paragraphs, punctuation.
+- Controlled dictionary: about 900 approved words.
 
-STE 的核心要求：
+Core STE requirements:
 
-- 一句表达一个意思。
-- 步骤句不超过 20 个英文词，描述句不超过 25 个。
-- 使用主动语态。
-- 一个词只表达一个意思。
-- 写完整句子，不用省略结构。
+- One sentence expresses one idea.
+- Step sentences use no more than 20 English words, descriptive sentences no more than 25.
+- Use active voice.
+- One word expresses only one meaning.
+- Write complete sentences, without elliptical structures.
 
-## 中文换算
+## Chinese conversion
 
-读者是中文用户。英文词典无法直接使用。
-我们保留可测量的部分：
+Readers are Chinese users. The English dictionary cannot be used directly.
+We keep the measurable parts:
 
-| STE 规则 | 中文做法 |
+| STE rule | Chinese practice |
 |---|---|
-| 短句 | 单句不超过 40 个汉字 |
-| 一段一个主题 | 一段不超过 5 句 |
-| 主动语态 | 被字句不超过 5% |
-| 一词一义 | 15 个核心术语固定写法 |
-| 警告先于动作 | 每条警告放在命令之前 |
+| Short sentences | One sentence has no more than 40 Chinese characters |
+| One topic per paragraph | One paragraph has no more than 5 sentences |
+| Active voice | Sentences with 被 do not exceed 5% |
+| One word, one meaning | The 15 core terms have fixed spellings |
+| Warning before action | Each warning precedes the command |
 
-不适用的部分：
+Parts that do not apply:
 
-- 英文冠词。中文没有冠词。
-- approved word 词典。技术名称必须保留英文。
-- 动词时态表。中文用时间词和体标记。
+- English articles. Chinese has no articles.
+- The approved-word dictionary. Technical names must stay in English.
+- Verb tense tables. Chinese uses time words and aspect markers.
 
-## 12 条规则
+## The 12 rules
 
-| 编号 | 规则 | 做法 | 阈值 | 权重 |
+| ID | Rule | Practice | Threshold | Weight |
 |---|---|---|---|---|
-| R1 | 句子长度 | 单句只放一个判断 | ≤40 汉字 | 20 |
-| R2 | 一句一事 | 不用“并且”“同时”串联动作 | ≤5% 句子 | 10 |
-| R3 | 段落长度 | 一段只讲一个主题 | ≤5 句 | 10 |
-| R4 | 主动语态 | 少用“被”字句 | ≤5% 句子 | 10 |
-| R5 | 明确限定 | 不用“可能”“应该”“尽量” | 0 处 | 10 |
-| R6 | 不悬空指代 | 不用“该”“此”“上述”“前者” | 0 处 | 10 |
-| R7 | 不用分号 | 一个句子只用一个句末标点 | 0 处 | 5 |
-| R8 | 名词串 | 修饰语不超过 3 层 | 抽样 20 | 5 |
-| R9 | 术语一致 | 15 个核心术语只用一个写法 | 15 个 | 5 |
-| R10 | 警告前置 | 警告放在动作之前 | 逐项 | 5 |
-| R11 | 图表完整 | 每图有替代文字、标题、文件 | 全部 | 5 |
-| R12 | 不重复 | 同一句话不跨文件出现 | 0 处 | 5 |
+| R1 | Sentence length | One judgment per sentence | ≤40 Chinese characters | 20 |
+| R2 | One idea per sentence | Do not chain actions with “并且” or “同时” | ≤5% of sentences | 10 |
+| R3 | Paragraph length | One topic per paragraph | ≤5 sentences | 10 |
+| R4 | Active voice | Use sentences with “被” sparingly | ≤5% of sentences | 10 |
+| R5 | Explicit qualification | Do not use “可能”, “应该”, or “尽量” | 0 occurrences | 10 |
+| R6 | No dangling references | Do not use “该”, “此”, “上述”, or “前者” | 0 occurrences | 10 |
+| R7 | No semicolons | One sentence-final punctuation mark per sentence | 0 occurrences | 5 |
+| R8 | Noun clusters | No more than 3 layers of modifiers | Sample: 20 | 5 |
+| R9 | Term consistency | The 15 core terms each use one spelling | 15 | 5 |
+| R10 | Warnings first | The warning precedes the action | All items | 5 |
+| R11 | Complete figures | Each figure has alternative text, a title, and a file | All | 5 |
+| R12 | No repetition | The same sentence does not appear across files | 0 occurrences | 5 |
 
-## 评分方法
+## Scoring method
 
-每条规则先得 0 到 1 分。
-定量规则的得分来自实测比例。
-人工规则的得分来自抽样检查。
-总分等于各规则得分乘权重之和，再除以 100。
+Each rule first receives a score from 0 to 1.
+Quantitative rules are scored from measured proportions.
+Manual rules are scored from sampled checks.
+The total score is the sum of each rule's score times its weight, divided by 100.
 
-规则得分达到 0.95 记为满足。
-通过线有两条：
+A rule score of 0.95 counts as met.
+There are two passing lines:
 
-- 总分不低于 80。
-- 满足规则不少于 10 条。
+- The total score is at least 80.
+- At least 10 rules are met.
 
-## 实测结果
+## Measured results
 
 ```sh
 node docs/guide/check-guide.mjs
 ```
 
-最新结果：
+Latest results:
 
-| 规则 | 实测 | 得分 |
+| Rule | Measured | Score |
 |---|---|---|
-| R1 句子长度 | 100.0% | 100 |
-| R2 一句一事 | 98.6% | 100 |
-| R3 段落长度 | 100.0% | 100 |
-| R4 主动语态 | 98.1% | 100 |
-| R5 明确限定 | 0 | 100 |
-| R6 不悬空指代 | 0 | 100 |
-| R7 不用分号 | 0 | 100 |
-| R8 名词串 | 抽样 20，0 违规 | 100 |
-| R9 术语一致 | 15 个术语，0 冲突 | 100 |
-| R10 警告前置 | 逐项检查，全部在前 | 100 |
-| R11 图表完整 | 7 张，0 坏 | 100 |
-| R12 不重复 | 0 | 100 |
+| R1 Sentence length | 100.0% | 100 |
+| R2 One idea per sentence | 98.6% | 100 |
+| R3 Paragraph length | 100.0% | 100 |
+| R4 Active voice | 98.1% | 100 |
+| R5 Explicit qualification | 0 | 100 |
+| R6 No dangling references | 0 | 100 |
+| R7 No semicolons | 0 | 100 |
+| R8 Noun clusters | Sample 20, 0 violations | 100 |
+| R9 Term consistency | 15 terms, 0 conflicts | 100 |
+| R10 Warnings first | Checked item by item, all first | 100 |
+| R11 Complete figures | 7, 0 broken | 100 |
+| R12 No repetition | 0 | 100 |
 
-总分：100.0 / 100。
-满足规则：12 / 12。
-结论：PASS。
+Total score: 100.0 / 100.
+Rules met: 12 / 12.
+Conclusion: PASS.
 
-100 分只表示 12 条规则都达标，不表示文本满足 STE 的全部要求。
+A score of 100 means only that all 12 rules met their targets; it does not mean the text meets every STE requirement.
 
-### 分文件数据
+### Per-file data
 
-| 文件 | 句 | 平均 | >40 | 段>5 | 模糊 | 指代 | 分号 | 被动 |
+| File | Sentences | Average | >40 | Paragraphs >5 | Hedges | Deictics | Semicolons | Passive |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | README.md | 43 | 12.2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 01-what-is.md | 32 | 11.4 | 0 | 0 | 0 | 0 | 0 | 1 |
@@ -119,11 +119,11 @@ node docs/guide/check-guide.mjs
 | 12-glossary.md | 41 | 10.9 | 0 | 0 | 0 | 0 | 0 | 0 |
 | ste-style.md | 81 | 9.0 | 0 | 0 | 0 | 0 | 0 | 1 |
 
-## 人工审计
+## Manual audit
 
-**R8 名词串。** 抽取 20 个名词短语，逐个计数：
+**R8 noun clusters.** We sampled 20 noun phrases and counted each one:
 
-| 名词串 | 名词串 | 名词串 | 名词串 |
+| Noun phrase | Noun phrase | Noun phrase | Noun phrase |
 |---|---|---|---|
 | 项目绑定解析 | 会话简报预算 | 整仓写锁 | 事务提交点 |
 | 搜索索引重建 | 热层归档条目 | 记忆视图缓存 | 蒸馏候选笔记 |
@@ -131,56 +131,56 @@ node docs/guide/check-guide.mjs
 | 工具参数校验 | 文件所有权检查 | 模型路由配置 | 数据根目录 |
 | 队列重试窗口 | 笔记语言规则 | 跨项目方法提升 | 用户习惯候选 |
 
-20 个短语的修饰层数都不超过 3。违规 0 个。
+None of the 20 phrases has more than 3 modifier layers. Violations: 0.
 
-**R9 术语。** 固定写法如下：
+**R9 terms.** The fixed spellings are:
 
 简报、逐轮检索、搜索、整理、蒸馏、绑定、指针、事务、回执、热层、项目目录、数据根、提案、记忆视图、会话。
 
-15 个术语各只有一个写法。混用为 0 处。
+Each of the 15 terms has only one spelling. Mixed usage: 0.
 
-**R10 警告。** 所有带警告的文件操作，警告都在动作之前。
-检查范围包括安装目录、试运行、云盘、热层、锁文件、诊断报告、测试目录和 Codex 钩子。
+**R10 warnings.** For every documented operation that has a warning, the warning precedes the action.
+The checked scope covers the install directory, dry runs, cloud storage, the hot layer, lock files, diagnostic reports, test directories, and Codex hooks.
 
-## 已知偏差
+## Known deviations
 
-- 阈值是中文换算，不是 STE 原文的英文词数。
-- 句长只数汉字。英文术语不计入长度。
-- R2 用连词做代理，不是完整的语义判断。
-- R4 只统计含“被”的句子，不区分固定说法。
-- 受控词典没有使用。技术名称保留英文。
-- 代码块、表格和标题不参与句长统计。
-- 80% 是加权得分，不是标准认证。
-- 图表用人工目检。没有自动重叠检测器。
+- The thresholds are Chinese conversions, not the English word counts of the original STE text.
+- Sentence length counts only Chinese characters. English terms do not count toward the length.
+- R2 uses conjunctions as a proxy, not a complete semantic judgment.
+- R4 counts only sentences containing “被” and does not distinguish fixed expressions.
+- The controlled dictionary is not used. Technical names stay in English.
+- Code blocks, tables, and headings do not take part in sentence-length counts.
+- 80% is a weighted score, not a standards certification.
+- Figures are checked by eye. There is no automatic overlap detector.
 
-## 复现
+## Reproduction
 
 ```sh
 node docs/guide/check-guide.mjs
 node docs/guide/figures/build.mjs
 ```
 
-第一条命令输出分文件数据和总分。
-最后一行是 `PASS` 或 `FAIL`。
-第二条命令重建六张手绘图。
-生成器发现文字放不下时会报错，不会画出重叠标签。
+The first command outputs per-file data and the total score.
+Its last line is `PASS` or `FAIL`.
+The second command rebuilds six hand-drawn figures.
+When the generator finds that text does not fit, it reports an error instead of drawing overlapping labels.
 
-## 验收记录
+## Acceptance record
 
-- 验收日期：2026-10-19
-- 版本：0.2.0
-- 句数：806
-- 平均句长：10.4 个汉字
-- 超长句：0
-- 长段落：0
-- 模糊词、指代、分号：0
-- 链接：32 条，坏链 0
-- 图：7 张，全部有替代文字和标题
-- 表：65 张，列数一致
-- 跨文件重复句：0
-- 项目测试：1068 通过，0 失败，1 跳过
-- 总分：100.0
-- 满足规则：12 / 12
+- Acceptance date: 2026-10-19
+- Version: 0.2.0
+- Sentences: 806
+- Average sentence length: 10.4 Chinese characters
+- Overlong sentences: 0
+- Long paragraphs: 0
+- Hedges, deictics, semicolons: 0
+- Links: 32, broken links: 0
+- Figures: 7, all with alternative text and titles
+- Tables: 65, with consistent column counts
+- Duplicate sentences across files: 0
+- Project tests: 1068 passed, 0 failed, 1 skipped
+- Total score: 100.0
+- Rules met: 12 / 12
 
-本套文档位于 `docs/guide/`。
-按仓库约定，`docs/` 不随包发布。
+This documentation set is in `docs/guide/`.
+By repository convention, `docs/` is not shipped in the package.

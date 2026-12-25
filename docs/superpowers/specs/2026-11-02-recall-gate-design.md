@@ -82,8 +82,8 @@ After the accept loop, when `paths.length === 0`:
 3. Pick the best by (hybrid rank ascending, semantic score descending).
 4. Emit `HEAD` + one line:
 
-       - [weak match] "<path>" · "<title>" — 语义相近但没有达到直接引用的门槛，
-         需要时用 mem_read 核实全文。
+       - [weak match] "<path>" · "<title>" — semantically close but below the direct-citation threshold;
+         use mem_read to verify the full text when needed.
 
    The line names the note and says it is weak; it carries no body and no
    excerpt. One line only, and only when it fits `maxChars`.

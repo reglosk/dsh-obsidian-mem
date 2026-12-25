@@ -1,179 +1,179 @@
 # dsh-obsidian-mem
 
-> 把每个项目的长期记忆写成 Obsidian 里的纯 Markdown：人可读、可 git、可被任何工具读取。AI 只是写入和维护它的一个适配器。
+> Long-term project memory as plain Markdown in an Obsidian vault: readable by people, diffable by git, readable by any tool. The AI is only one adapter that writes and maintains it.
 
-`3.0.0` · MIT · Node `>=22.22.2` · DSH `>=0.1.5-rc.2` · 两个运行时依赖（`@deepseek-ai/schemastery`、`yaml`）· Obsidian 可选
+`3.0.0` · MIT · Node `>=22.22.2` · DSH `>=0.1.5-rc.2` · two runtime dependencies (`@deepseek-ai/schemastery`, `yaml`) · Obsidian optional
 
 ---
 
-## 它是什么
+## What it is
 
-大多数 "AI 记忆" 是一个你打不开、搬不走、也审不了的存储：上下文被截断、摘要被覆盖、检索结果只有一个分数。这个项目反着做：**记忆的载体是一份普通 Markdown 仓库**。
+Most "AI memory" is a store you cannot open, cannot move, and cannot audit: context gets truncated, summaries get overwritten, and a retrieval result is just a score. This project does the opposite: **the memory medium is an ordinary Markdown repository**.
 
-每个项目在仓库根提交一个 `.obsidian-mem` 指针（只有稳定的 `projectId` 与显示名，不含本机路径）。插件把该项目的决定、约定、踩坑、文档、日志与热层写成 vault 里的笔记；DSH 会话自动注入一份带预算的导航简报和少量相关片段，把"记了什么、为什么这样记"放在模型和用户都能读到的地方。关掉插件，vault 仍然可读、可 git、可搜索；换一个 harness，记忆仍然在。
+Each project commits a `.obsidian-mem` pointer at the repo root (only a stable `projectId` and a display name — no local path). The plugin writes that project's decisions, conventions, pitfalls, documents, daily log and hot layer as notes in the vault; DSH sessions receive a budgeted navigation brief plus a few relevant snippets, so "what was remembered, and why it was recorded that way" stays readable by both the model and the user. Turn the plugin off and the vault is still readable, git-able and searchable; change the harness and the memory is still there.
 
-三条链路构成全部行为：
+Three chains make up the whole system:
 
-| 链路 | 时机 | 输出 |
+| Chain | When it runs | What it produces |
 |---|---|---|
-| 读 | 会话开始与每一轮 | 简报（上限 6,000 码点）+ 每轮召回（≤3 条 / 900 码点）+ 六个显式工具 |
-| 写 | 回合结束或工具调用 | 一次无工具调用的蒸馏 → 严格 JSON 校验 → 事务写入 vault → 刷新索引 |
-| 审计 | 随时 | 侧边栏面板（概览 / 图谱 / 健康）、诊断事件、可重放的回执 |
+| Read | session start and every turn | brief (≤6,000 code points) + per-turn recall (≤3 notes / 900 code points) + six explicit tools |
+| Write | turn end or a tool call | one tool-free distillation call → strict JSON validation → transactional write into the vault → index refresh |
+| Audit | any time | sidebar panel (overview / graph / health), diagnostic events, replayable receipts |
 
-它**不是**：一个向量数据库、一个 SaaS、或一个接管你个人知识库的工具。它是"记忆协议 + 三个适配器"（DSH 宿主插件、Codex CLI 的 MCP + hooks 适配器、以及 Antigravity 的多工作区 MCP + 全生命周期 hooks + aux-pane UI sidecar 适配器），三个入口复用同一套 `lib/` 实现。
+It is **not** a vector database, a SaaS, or a tool that takes over your personal knowledge base. It is a memory protocol plus three adapters (the DSH host plugin, a Codex CLI MCP + hooks adapter, and an Antigravity adapter with multi-workspace MCP + full-lifecycle hooks + aux-pane UI sidecar) sharing a single `lib/` implementation.
 
 ---
 
-## 和典型记忆方案的区别：六处机制
+## How it differs from typical memory systems: six mechanisms
 
-| 典型做法 | 这个项目怎么做 | 为什么 |
+| Typical approach | What this project does | Why |
 |---|---|---|
-| 记忆存在云端或某个黑盒库里 | **vault 是唯一权威**，索引只是 vault 之外的可重建缓存；指针提交进仓库 | 记忆能被人直接读、被 git 版本化、被 grep，也能在插件消失后继续存在 |
-| 新信息覆盖/重写旧记忆 | **生命周期**：`supersedes` 链、`contested` 双向挂证据、`assertion: stated/inferred/observed` + `confidence` + `review_after` | 记忆的价值在于可追溯：不删除历史、不悄悄选赢家 |
-| 把整个 vault 或摘要塞进上下文 | **导航 + 约束**的预算化注入：简报 6,000 码点、hot 层 9,000、每轮召回 900、摘要 ≤200 | 预算不是事后优化；装不下时给分页入口，让"省略"可审计 |
-| 绑定某个聊天工具/插件 API | **协议层 + 适配层**：vault 布局、frontmatter 词表、蒸馏契约跨 harness 稳定 | 换 harness 不丢记忆；DSH 与 Codex 之外还能长出第三个适配器 |
-| 直接 `fs.writeFile` 写 Markdown | **事务引擎**：整库锁 → 清单 → 暂存 + fsync → 发布 → 收据；旧版本先入 `_meta/.history` | 崩溃可恢复、并发可检测、人类编辑永不被覆盖 |
-| 接一个向量库就宣称"语义记忆" | **三档召回**（强匹配 / 弱匹配 / 弃权）+ 校准门 + 失败回退；融合前先量词法上限 | 弱匹配不静音、不编造；每个阈值都有冻结语料上的测量 |
+| Memory lives in the cloud or in an opaque store | **The vault is the only authority**; the index is a rebuildable cache outside the vault; the pointer is committed to the repo | Memory can be read by a person, versioned by git, grepped, and survives the plugin's disappearance |
+| New information overwrites old memory | **Lifecycle**: `supersedes` chains, `contested` notes with evidence on both sides, `assertion: stated/inferred/observed` + `confidence` + `review_after` | Memory is valuable because it is traceable: no history deletion, no silent winner |
+| Dump the whole vault or a summary into context | **Navigational, budgeted injection**: brief 6,000 code points, hot layer 9,000, per-turn recall 900, snippet ≤200 | The budget is a design constraint, not an afterthought; when content does not fit, paging entries make the omission auditable |
+| Bind memory to one chat tool or plugin API | **Protocol layer + adapter layer**: vault layout, frontmatter vocabulary and distillation contract are harness-independent | Switching harnesses does not lose memory; a third adapter can be built on the same protocol |
+| `fs.writeFile` straight into Markdown | **Transaction engine**: whole-vault lock → manifest → staged bytes + fsync → publish → receipt; old bytes first go to `_meta/.history` | Crash-recoverable, concurrency-detectable, and human edits are never overwritten |
+| Wire up a vector store and call it "semantic memory" | **Three-tier recall** (strong / weak / abstain) + calibrated gates + fallback; measure the lexical ceiling before fusing | Weak matches are neither silenced nor invented; every threshold has an artifact on a frozen corpus |
 
 ---
 
-## 这些优势是怎么造出来的
+## How these advantages were built
 
-这一节是项目的"做法记录"：每条优势都对应一次测量、一个被否的方案和一个留下的代价。
+This section is the project's "how we worked" record: each advantage maps to a measurement, a rejected design and a cost we kept.
 
-### 1. 先承认"装不下"，再把注入改成可审计的导航
+### 1. Accept that it does not fit, then turn injection into auditable navigation
 
-真实 vault 快照（877 文件 / 1,009,768 B）上，旧版简报把 6,000 码点花到 **5,960**，却只发出 181 个导航单元中的 **37 个（20.4%）**，144 条被省略且无 id、无分页；把所有约定名字列全约 **23,800 码点，是预算的 4 倍**。
+On a real vault snapshot (877 files / 1,009,768 B), the old brief spent **5,960 of its 6,000** code points but emitted only **37 of 181 navigation units (20.4%)**; 144 were omitted with no id and no paging. Listing every convention name would take about **23,800 code points — four times the budget**.
 
-改法不是"把预算调大"（12,000/24,000 的方案被否：缓存经济性与 lost-in-the-middle），而是：
+The fix was not "raise the budget" (the 12,000/24,000 proposals were rejected for cache economics and lost-in-the-middle risk):
 
-- 预算内只放**导航单元**（项目身份、约定预览、最近决策/踩坑、hot 层强约束/进行中）；
-- 索引提供 `statusesForPaths` 批量状态，2,000 条约定时 `buildBrief` 必须 <1 s，否则预览不发布；
-- 覆盖率记账 `{sections, considered, shown, omitted}` 必须满足恒等式，每页 ≤8,000 码点。
+- inside the budget, put only **navigation units** (project identity, convention preview, recent decisions/pitfalls, the hot layer's `强约束` (constraints) / `进行中` (in-progress) zones);
+- the index provides bulk `statusesForPaths`, and `buildBrief` must stay under 1 s at 2,000 conventions or the preview is not published;
+- coverage accounting `{sections, considered, shown, omitted}` must satisfy an identity, and every page is ≤8,000 code points.
 
-实测结果：简报从 5,960 → **2,135 / 6,000** 码点；内联约定 37/176 → **5/176**（46 条 superseded、31 条 provisional 被排除）；最近 5 条决策/踩坑从 0/5 → **5/5**；分页 176/176 精确；warm 中位 **175.2 → 156.7 ms**。这些是单机描述性数字，不是跨机保证。
+Measured outcome: the brief went from 5,960 → **2,135 / 6,000** code points; inline conventions 37/176 → **5/176** (46 superseded and 31 provisional entries excluded); recent 5 decisions/pitfalls 0/5 → **5/5**; paging 176/176 exact; warm median **175.2 → 156.7 ms**. These are single-machine descriptive numbers, not cross-machine guarantees.
 
-### 2. 召回：先量词法天花板，再只加"可测增益"的通道
+### 2. Recall: measure the lexical ceiling, then add only channels with measurable gain
 
-冻结 200 查询语料（5 类 × 40，Cohen κ=0.893）上，词法基线 pooled P@3 **44.4%（71/160）**，in-gate 精度 20.1%，no-answer FPR 50.0%；失败模式是"候选集为空或错"。
+On a frozen 200-query corpus (5 classes × 40, Cohen κ = 0.893), the lexical baseline scored pooled P@3 **44.4% (71/160)**, in-gate precision 20.1% and no-answer FPR 50.0%; its failure mode was "the candidate set is empty or wrong".
 
-于是加入稠密通道，但融合前先立验收条件：P@3 ≥60%、exact 类不降、没有单类损失 >3pp、provider 关闭时与词法**逐字节一致**。加权 RRF（lexical 1.0 / dense 2.0 / k=60）+ 自适应词法守卫（top1 标题精确命中或 tokenHits ≥8 时保词法序）的结果：
+The dense channel was added only after acceptance criteria were fixed: P@3 ≥60%, the exact class must not regress, no single-class loss >3pp, and **byte-identical** results to lexical when the provider is off. Weighted RRF (lexical 1.0 / dense 2.0 / k=60) with an adaptive lexical guard (keep lexical order when top-1 is a title-exact hit or tokenHits ≥8) produced:
 
-- pooled P@3 **44.4% → 61.25%（98/160）**；exact **96.9 保持**（去掉守卫会掉到 87.5，所以守卫是设计的一部分）；
-- paraphrase 53.1 → 84.4，concept 37.5 → 59.4，deictic 18.8 → 43.8，cross-lingual 15.6 → 21.9；
-- 生产模型 Qwen3-Embedding-0.6B 上 pooled P@3 **70.6%**，旧门只放行 23.3% → 召回门必须按数据重调，token 下限取 **6**（in-gate 39.8% / FPR 5.0%），弱匹配档落在 **cosine 0.55 + margin 0.02**（真实 promptRecall 重放覆盖率 **142/200 = 71%**）。
+- pooled P@3 **44.4% → 61.25% (98/160)**; exact **held at 96.9** (removing the guard drops it to 87.5, so the guard is part of the design);
+- paraphrase 53.1 → 84.4, concept 37.5 → 59.4, deictic 18.8 → 43.8, cross-lingual 15.6 → 21.9;
+- with the production Qwen3-Embedding-0.6B model, pooled P@3 **70.6%**; the old gate admitted only 23.3%, so the gate had to be recalibrated — token floor **6** (in-gate 39.8% / FPR 5.0%), weak tier at **cosine 0.55 + margin 0.02** (real promptRecall replay coverage **142/200 = 71%**).
 
-被否决的方案也都留了记录：用稠密替换词法（exact P@1 0.531 vs 0.906）；无守卫 RRF；只看混合 rank 过门；线性混合（<53%）；sqlite-vec（1k 向量暴力 <1 ms）。后来还发现两个真实的工程问题：长提示被截断（86/200，P@3 70.6→61.9）→ 稠密查询改用完整文本并限 800 码点；词法查询计划全表扫 bm25（p50 202.5 ms）→ 一元 `+` 前缀 + 固定权重把词法 p50 打到 **22.3 ms**，混合 p50 降到 **121.2 ms**（残余约 99 ms 是一次 loopback embedding 往返）。
+Rejected designs are recorded too: dense replaces lexical (exact P@1 0.531 vs 0.906); unguarded RRF; hybrid-rank-only gate; linear blending (<53%); sqlite-vec (brute force over 1k vectors <1 ms). Two real engineering problems surfaced later: long prompts were truncated (86/200, P@3 70.6→61.9) → dense queries now use the full text capped at 800 code points; the lexical query plan scanned the whole FTS table (p50 202.5 ms) → unary `+` prefixes plus pinned bm25 weights cut lexical p50 to **22.3 ms** and hybrid p50 to **121.2 ms** (the remaining ~99 ms is one loopback embedding round trip).
 
-明确没测的：线上触发率、900 码点注入预算的真实效果、cross-lingual/deictic 受候选召回限制的部分（gold 不在词法并集中的比例分别是 44% 与 37.5%）。
+Explicitly unmeasured: live trigger rate, the real effect of the 900-code-point injection budget, and the parts of cross-lingual/deictic that are bounded by candidate recall (the gold note is absent from the lexical union 44% and 37.5% of the time respectively).
 
-**追问时怎么接上前文。** 提问里点明笔记标题，且自动召回只引用这一篇时，会话可以在多次追问之间保留来源。例如，切换话题后说“回到第一个问题”可以找回暂时搁置的来源。系统最多保留三个主题，回看距离不超过八个召回轮次。新增状态只保存摘要指纹、标题长度和轮次。定向查找只在本机当前绑定项目内进行，会重新核对来源并检查同名冲突。磁盘上的修订可以替换原摘录。对话中的更正可以中断续接，不会替你修改笔记。短笔记可用足每条 140 个字符的摘录额度。指代含糊、隐式换题或中断较久仍可能漏引或误引。需要明确区分时，请说出完整标题或用 `mem_search`。
+**Following a conversation.** When a question names a note and automatic recall quotes that source alone, the session can keep a reference through several follow-ups. An explicit return such as “Back to the first topic” can recover a suspended source. The system retains at most three subjects and looks back at most eight recall turns. The extra state holds digest fingerprints, title lengths and turn numbers. A targeted lookup runs locally within the bound project, verifies the source again and checks for conflicting copies. Revisions on disk can replace the excerpt. A correction in chat can interrupt a chain without editing the note. Short notes can use the full 140-character excerpt allowance. Ambiguous references, implicit topic changes and long interruptions can still cause misses or mistaken references. Use the full title or `mem_search` when the distinction matters.
 
-**怎样复核。** 说“把原文再贴一遍”能重新获取摘录，说“复盘刚才两条笔记”能把两份来源放在一起。两份摘录必须都通过复核，且能一起放进长度限额。原样重发的问题通常会被去重。明确指出“刚才那条记忆是错的”后，本次会话可以暂时停用有争议的正文及本项目内的同文副本，最多保留八份。正文变化后会重新检查。长期纠错仍需更新原笔记。开启混合检索后，指定返回某个主题时，如果某个近期来源的相似度明显领先，系统会用这个线索帮助识别同义说法。相似的内容也可能指向另一件事，执行前请核对原文。
+**Rechecking evidence.** Ask “Show the original again” for a fresh excerpt, or “Compare the last two notes” to bring both sources back together. The comparison requires two verified excerpts within the space limit. A repeated submission is normally suppressed. A clear objection such as “That note is wrong” can withhold the disputed body in this session, including identical copies in the project. This list holds the last eight challenged bodies. Editing the body makes it eligible for another check. For a lasting correction, update the source. When hybrid retrieval is enabled and a specific topic is requested, if a recent source has a clearly leading similarity score, that clue can help recognise a paraphrase. A close match can still be wrong. Check the original before acting.
 
-**自动召回如何取舍。** 当问题中出现可辨认的完整标题时，插件可以直接给出核实过来源的摘录。上轮只给过路径，下轮问得更具体时仍能补上正文。自动候选里，同项目、同类型、同标题且正文一致的副本只占一个位置。正文不同就提示对照原文，先给另一主题留出位置，再补充同名版本。过了 `review_after` 会提醒复查。候选接近且缺少词面支持，或重排结果反对弱匹配时，插件可以保持安静。用 `mem_search` 仍能主动查找，使用 `mem_read` 可核实原文。
+**When automatic recall speaks up.** A distinctive full title inside a longer question can bring up a source-checked excerpt. If the previous turn showed just a path, a more specific follow-up can still surface the text. Candidates with the same project, type, title and body share a slot. Different bodies under the same title prompt a comparison of the originals. A second subject gets space before extra variants of the first. A past `review_after` date adds a reminder. Close scores without lexical support or a reranker that disagrees with a weak match can keep recall silent. Use `mem_search` for explicit searches and `mem_read` to check the original.
 
-**整理如何跟上变化。** 旧向量不能为已修改的文件背书。整理器按日期重算到期提醒，分批检查文件时间与大小，在原有预算内重读变化的文件。启用自动审核时，待审项轮流获得检查机会。缺少用户事件支持的“用户明确要求替换”会降为推断，需要人工判断。免去目录页和自动摘要占用的候选位置，手动搜索仍可查到这些页面。原配置保持不变。向量服务返回 HTTP 504 时，插件会像处理本地超时一样拆小批次重试。单条超时就停止，冷启动可能需要更久。
+**Keeping notes current.** An old embedding cannot support a modified file. Curation recalculates due reminders by date, checks timestamps and size in batches, and rereads changes within the existing budget. When automatic review is enabled, pending candidates take turns. A proposed replacement attributed to the user without a supporting user event becomes an inference for human review. Navigation pages and automatic summaries do not occupy candidate slots and remain findable by manual search. Settings stay the same. When the embedding service returns HTTP 504, the plugin splits batches into smaller ones and retries, as it does for a local timeout. A timeout on a single item stops the attempt, and a cold start may take longer.
 
-离线验证可运行 `node scripts/bench-recall.mjs --lexical`。仅在希望把内置合成文本发给本机 8790 端口的 Qwen 服务时运行 `node scripts/bench-recall.mjs --embed sample.json`。随后用 `node scripts/bench-recall.mjs --replay sample.json [代码目录]` 在不同版本间重放同一批向量。
+For an offline check, run `node scripts/bench-recall.mjs --lexical`. Only run `node scripts/bench-recall.mjs --embed sample.json` if you want to send the built-in synthetic texts to the loopback Qwen service on port 8790. Use `node scripts/bench-recall.mjs --replay sample.json [checkout]` to compare revisions on the same vectors.
 
-### 3. 失败记忆：只从"同轮 3 次硬失败 + 后来的成功/解释"里生长
+### 3. Failure memory: only grows from "three hard failures in one turn plus a later success or explanation"
 
-失败也会被记成记忆，但来源被卡得很死：同一轮里同一工具 **3 次硬失败**才进入候选；归档必须同时引用硬失败、之后同工具的已验证成功、以及用户/最终解释；`assertion: inferred`、`status: provisional`，根因**永不**标 `observed`。不复制工具输出、命令、路径或凭证。
+Failures become memory, but the source is tightly controlled: only **three hard failures of the same tool in one turn** create a candidate; filing it requires the hard failures, a later verified success of the same tool, and an explanation from the user or the final answer. The note is `assertion: inferred`, `status: provisional`, and the root cause is **never** marked `observed`. Tool output, commands, paths and credentials are never copied.
 
-实测：同轮 3 次硬失败后，第 39 个 seq 注入了 **230 码点**的失败召回（<900 上限），8 条验收断言通过；候选停在收件箱（没有用户解释），根因保持未知。工具成功只证明"重试成功"，不被当成根因。
+Measured: after three hard failures in one turn, the 39th sequence injected **230 code points** of failure recall (under the 900 cap) and all eight acceptance assertions passed; the candidate stayed in the Inbox (no user explanation), with the root cause left unknown. A successful tool call only proves "the retry worked", not the cause.
 
-### 4. 习惯学习：把不可靠的信号测死，把"不学"也当成结论
+### 4. Habit learning: measure the unreliable signal to death, and count "do not learn" as a result
 
-这是仓库里最反直觉的一次证伪。第一版设计从 137 份真实会话日志（40 个根会话、107 个可用轮、178 条用户消息、6 个项目、67.9 天）里提取"工具偏好"，重放后发现 **294 次工具选择中 291 次（99.0%）没有出现在该轮用户消息里**——测到的是 agent 的默认行为；且 205/341（60%）信号只出现在一个项目，是项目属性而非用户习惯。衰减也救不了：67.9 天只有 2.26 个半衰期，而 9 条 `习惯：` 笔记里 **0 条 `observed`**。
+This is the most counter-intuitive falsification in the repository. The first design extracted "tool preferences" from 137 real session logs (40 root sessions, 107 usable turns, 178 user messages, 6 projects, 67.9 days). Replay showed that **291 of 294 tool choices (99.0%) never appeared in that turn's user message** — it was measuring the agent's default behaviour; and 205/341 (60%) of signals appeared in only one project, so they are project properties, not user habits. Decay could not save it either: 67.9 days is only 2.26 half-lives, and of the 9 `习惯：` notes, **0 were `observed`**.
 
-修正后的口径：只采信**跨会话复现的用户原话**。12 词持久指令词表里 ≥3 会话的 6 个候选，覆盖了全部 3 条真实跨项目习惯。噪声压测显示一次性提及的误提升率达到 **67%**，而把阈值提到 9 能清零噪声却会丢掉真实的习惯——所以防御从"调阈值"改成**隔离**：候选是 provisional + observed、不进简报，错了只多一条待审阅；75% 误提升上界被写进测试。语义分类器在 24 个标注样本上两次运行检出 7/8、5/8、误报 0/16——只证明方差，不是生产准确率。
+The corrected contract: only **the user's own words repeated across sessions** count. The 6 candidates from a 12-word durable-instruction vocabulary seen in ≥3 sessions covered all 3 real cross-project preferences. A noise stress measured **67%** false promotion of one-off mentions; raising the threshold to 9 cleared the noise but lost real preferences — so the defence moved from "tune the threshold" to **isolation**: candidates are provisional + observed and stay out of the brief, so a wrong one merely adds a pending review item; the 75% false-promotion upper bound is pinned in a test. A semantic classifier detected 7/8 and 5/8 across two runs with 0/16 false positives on 24 labelled samples — evidence of variance, not production accuracy.
 
-### 5. 写安全：事务引擎，而不是直接写文件
+### 5. Write safety: a transaction engine, not direct file writes
 
-所有写路径（六个工具、自动蒸馏、整理提案）共用同一套事务：
+Every write path (six tools, automatic distillation, curation proposals) shares one transaction:
 
-1. 按 vault realpath 取整库锁（锁文件在 data root，不在 vault 内），未完成事务清单可恢复；
-2. 先写清单，再暂存全部字节并 fsync；
-3. 新文件用排他 `link()` 发布，旧文件同目录 rename 替换；改旧文件前把旧字节复制进 `_meta/.history/<txId>/`；
-4. 收据记录 txId、session/seq、动作、路径、前后 hash；同一 txId 重放幂等。
+1. take a whole-vault lock keyed by the vault realpath (the lock file lives in the data root, not the vault); an unfinished-transaction list makes recovery possible;
+2. write the manifest, then stage all bytes and fsync;
+3. publish new files with exclusive `link()`, replace old files with a same-directory rename; copy old bytes into `_meta/.history/<txId>/` before modifying;
+4. a receipt records txId, session/seq, actions, paths, before/after hashes; replaying the same txId is idempotent.
 
-边界：人类文件（`trust: owner`、没有插件所有权记录、或上次写入后又被编辑过）**永不被改写**，建议只能进 `收件箱/`；失败回滚只在"当前 hash == 本事务写入的 hash"时允许；崩溃后启动先恢复未完成事务。SIGKILL 探针实测：重启后回执恰好 1 条、无重复笔记 id、dry-run 零 vault 变更；一次性生命周期窗口与"进程退出后 job 仍 pending"等残余边界写进了 CHANGELOG 而不是 README 的"已完成"里。
+Boundaries: human files (`trust: owner`, no plugin ownership record, or edited since the last write) are **never rewritten** — suggestions only go to `Inbox/`; rollback is allowed only while the current hash equals what this transaction wrote; after a crash, unfinished transactions are recovered before any new work. A SIGKILL probe produced exactly one receipt after restart, no duplicate note id, and zero vault changes in dry-run; residual boundaries (one-shot lifecycle window, "job still pending after process exit") live in CHANGELOG rather than in the README's `已完成` (completed) claims.
 
-### 6. 工程门禁：让"没做过"无法写成"已完成"
+### 6. Engineering gates: make "not done" impossible to write as `已完成` (done)
 
-- 第一次跑 ESLint 就抓到已发布缺陷：`lib/vault.js:504` 引用了一个只被 re-export、从未 import 的 `TransactionError`，短路逻辑让一条注册表事务失败路径抛 `ReferenceError`（自 8c988dd 起、无测试覆盖）。
-- `engines.node >=22.22.2` 是实测结论：22.13.0 的 SQLite 3.47.2 **没有 FTS5**；22.22.2 / 25.9.0 有；22.14–22.21 未测。
-- 架构与大小是测试：`test/architecture.test.js` 读取真实 import 图，检查无环、只向下、同层不互引，并用"实测行数 + 30 向上取整到 50"的预算挡住无声变胖。
-- dogfood 真的会证伪 README：12 项清单 10 PASS，其中 F1 证伪了"首次写入自动绑定"的断言 → 新增自动绑定路径与 15 个用例，全套 558/558。
-- 每次发布都运行 `npm run check`（lint → format:check → types → prepack → 真实 tarball）。本次 `npm run pack:check` 实测归档包共有 113 个条目，其中 103 个是 lib 模块。
-
----
-
-## 可视化：后台写入的记忆需要一面可审计的镜子
-
-### 为什么需要
-
-记忆不是用户当场写的，而是插件在后台捕获、蒸馏、整理后写进 vault 的。只有 Markdown 可读还不够——用户需要知道**记了什么、整理到哪一步、检索为什么这样答、哪些操作会写**。面板解决的四个真实问题：
-
-- **召回质量不可见**：诊断日志故意是内容无关的；混合召回有实测收益（P@3 44.4→61.25%），但用户看不到一次召回为什么发生。
-- **整理只能在终端审批**：ADR-282 时队列里有 20 条待审、16 条被拒；大多数整理不需要人，但需要人看的那一小部分不该只能去终端。现在面板 / CLI / 有界自动复核三条路径都收敛到同一个写入口。
-- **后台维护状态不透明**：索引、队列、热层、今日摘要做成四个仪表。一个真实生产缺陷只有渲染后才暴露——路由请求 371 天活动，而 `MAX_ACTIVITY_DAYS` 仍是 365，`RangeError` 让 `activity: null`。
-- **记忆变了要立刻看见，而不是重启 DSH**：服务端最多每 5 秒增量重扫索引，客户端每 15 秒轮询；只有插件升级才需要重启。
-
-一句话：面板是后台写入的**审计面**，不是装饰。
-
-### 面板现在展示什么
-
-- **概览**：KPI 带（条目 / 关系 / 孤立 / 待处理 + sparkline）→ 固定 371 天 / 53 周的活动热图 → 新建与更新流图 → 类型 × 状态构成（拿不到联合计数就退化为堆叠条，不伪造流量）→ 标签频率树图 → 最近变化时间轴。整个概览有 20 KiB payload 预算，真实 371 天数据 13,910–14,138 B。
-- **图谱**：作用域内**不截断**，每个节点都画；力导向是 Obsidian 1.14.4 D3 fallback 的 1:1 移植（400 节点/592 边、300 tick 后与 Obsidian 最大偏差 **0.000**，旧 worker 偏差 530.1）。默认是五组莫兰迪配色；标签层有 60/200/240 三档护栏，保证密集图不卡。
-- **健康**：四个仪表 + 索引 / 待处理作业 / 热层 / 今日摘要 / 诊断记录分区，以及"待审阅"卡片。共 **五个写操作**（重新排队、整理热层、发布摘要、批准提案、拒绝提案），全部 preview → confirm，单次 60 秒 token 绑定会话/项目/操作/参数/预览指纹。
-- **检索**：从 tab 退休为全局搜索框；结果页是**词法 FTS5**（`index.search`）——它回答"匹配哪些字"，**不**走混合语义召回。不要把两者混为一谈。
-
-### 演化：每一轮都由测量驱动
-
-- 2026-10-27 第一版视觉 "vault ledger" 第二天就被废除：衬线字体强加、Chrome 式 tab、重复的 idle 文案、假时间、自相矛盾的计数；随后是 2026-10-28 的现代重设计（42px 标签条、roving tabIndex、单一状态机、Windows CI + `.gitattributes`）。
-- 图表轮次都有像素/字节证据：树图标签预测低估字宽 32–52% → 修复后 659px 下 24/24 个标签有名字（修前 16）；`rx:2` 在拉伸坐标里切出零线缺口；KPI 四格中心从贴左修到 x=93.63；热图固定 53×371 格后 371 天 payload 13,910 B；round5 的 53/53 栅栏检查与 14,138 B 预算余量。
-- 图谱先修碰撞：1,236 节点/1,417 边时最小邻居距离中位数 51.85 → 恢复碰撞后 112.07；当晚整体替换为 Obsidian 同款模拟（偏差 0.000），代价是放弃 wasm/SAB 快路径。
-
-### 一次被实测否掉的实验：语义地图
-
-2026-11-03 尝试把 embedding 点云做成 PCA 二维投影，让用户"直观看到混合检索为什么变好"。真实 1,400+ 笔记上的测量：首次 semantic 调用 **1,315 ms**（预算 300 ms）、payload **174,915 B**（预算 48 KB）、PCA `explained` **0.0913**、渲染进程 RSS **1.3 GB / ~50% CPU**。用户在真实桌面试用后要求回退："加入语义本身让记忆搜索的效果变好了，但是可视化我实验了一下没啥必要。"
-
-回退只删可视化（`lib/semantic-map.js`、`lib/recall-trace.js`、`lib/graph-semantic.js` 及对应动作/客户端），**保留**混合检索与同一个提交里的通用标签密度护栏。这是"我们试过、量过、否掉"的例子，不是"没做过的想法"。
-
-### 截图
-
-![概览：KPI、371 天热图、构成与最近变化](assets/panel-overview.png)
-![图谱：作用域内不截断的链接图](assets/panel-graph.png)
-![检索：词法结果页与过滤 chips](assets/panel-search.png)
-
-> 图来自 2026-10-31 的内容轮渲染。此后健康页改为四仪表 + 待审阅卡、图谱默认改为莫兰迪分组配色；重写此 README 时已知这些截图不是 2.2.0 的逐像素呈现。
+- The first ESLint run caught a published defect: `lib/vault.js:504` referenced a `TransactionError` that was re-exported but never imported, so a short-circuit left a `ReferenceError` path on registry-transaction failure (present since 8c988dd, untested).
+- `engines.node >=22.22.2` is a measurement: SQLite 3.47.2 in Node 22.13.0 has **no FTS5**; 22.22.2 and 25.9.0 do; 22.14–22.21 are untested.
+- Architecture and size are tests: `test/architecture.test.js` reads the real import graph, requires no cycles, downward-only edges and no same-layer imports, and enforces a budget of "measured lines + 30, rounded up to 50" so no module grows silently.
+- Dogfooding really does falsify the README: the 12-item checklist passed 10, and item F1 falsified the "binding happens on first write" claim → an automatic binding path and 15 real-seam cases were added, 558/558.
+- Each release runs `npm run check` (lint → format:check → types → prepack → real tarball). For this change, `npm run pack:check` verified 113 archive entries, including 103 lib modules.
 
 ---
 
-## 架构：一个协议，三个适配器，一套事务引擎
+## Visualization: background-written memory needs an audit surface
+
+### Why it is needed
+
+Memory is not written by the user in the moment: the plugin captures, distils and curates it in the background and writes it into the vault. Readable Markdown is not enough — the user needs to see **what was recorded, how far curation got, why retrieval answered the way it did, and which actions can write**. The panel addresses four real problems:
+
+- **Recall quality is not visible**: diagnostics are deliberately content-blind; hybrid recall has a measured gain (P@3 44.4→61.25%) but the user cannot see why a recall happened.
+- **Curation approval was terminal-only**: at ADR-282 the queue held 20 pending and 16 rejected items. Most curation needs no human, but the small part that does should not require a terminal. Now the panel, the CLI, and bounded automatic review all funnel into the same write entry point.
+- **Background maintenance is opaque**: index, queue, hot layer and today's digest are four gauges. One real production defect only appeared once rendered — the route asked for 371 days of activity while `MAX_ACTIVITY_DAYS` was still 365, so a `RangeError` left `activity: null`.
+- **Memory changes must be visible without restarting DSH**: the server rescans the index at most every 5 seconds and the client polls every 15 seconds; only a plugin upgrade needs a restart.
+
+In one sentence: the panel is the **audit surface** for background-written memory, not decoration.
+
+### What the panel shows today
+
+- **Overview**: KPI band (notes / links / orphans / pending + sparkline) → a fixed 371-day / 53-week activity heatmap → new-vs-updated flow bars → type × status composition (falls back to a stacked bar when real joint counts are unavailable — it does not fake flows) → tag-frequency treemap → recent-changes timeline. The overview has a 20 KiB payload budget; real 371-day answers measure 13,910–14,138 B.
+- **Graph**: **no truncation** within scope — every node is drawn. The force layout is a 1:1 port of Obsidian 1.14.4's D3 fallback (after 300 ticks on a 400-node/592-edge graph the max deviation from Obsidian is **0.000**, versus 530.1 for the earlier worker). Default colours are five Morandi groups; the label layer has 60/200/240 guards so dense graphs stay responsive.
+- **Health**: four gauges plus index / pending jobs / hot layer / today's digest / diagnostics sections and a "pending review" card. There are **five write actions** (retry job, compact hot, publish digest, approve proposal, reject proposal), all preview → confirm with a single-use 60-second token bound to session / project / operation / arguments / preview fingerprint.
+- **Search**: retired from a tab to the shell search box; its results page is **lexical FTS5** (`index.search`) — it answers "which text matches", it does **not** run hybrid semantic recall. Do not equate the two.
+
+### Evolution: every round driven by measurement
+
+- The first "vault ledger" visual from 2026-10-27 was retired the next day: an imposed serif, Chrome-style tabs, duplicated idle copy, fake times and self-contradicting counts. The 2026-10-28 modern redesign replaced it (42px tab bar, roving tabIndex, a single state machine, Windows CI + `.gitattributes`).
+- Chart rounds all have pixel/byte evidence: the treemap label predictor underestimated text width by 32–52% → after the fix all 24/24 labels had names at 659px (16 before); `rx:2` cut a notch into the zero line at stretched coordinates; the four KPI cells were recentred from left-aligned to x=93.63; the fixed 53×371 heatmap brought the 371-day payload to 13,910 B; round 5 measured 53/53 fence checks and a 14,138 B budget margin.
+- The graph first fixed collision loss: with 1,236 nodes / 1,417 edges the median minimum neighbour distance went 51.85 → 112.07 after collision was restored; the same night it was replaced by the Obsidian-identical simulation (deviation 0.000), at the cost of giving up the wasm/SAB fast path.
+
+### An experiment we measured and reverted: the semantic map
+
+On 2026-11-03 we tried a PCA 2-D projection of the embedding cloud so users could "see why hybrid retrieval got better". On a real 1,400+ note vault the first semantic call measured **1,315 ms** against a 300 ms budget, a **174,915 B** payload against a 48 KB budget, PCA `explained` **0.0913**, and a renderer at **1.3 GB RSS / ~50% CPU**. After the user tried it on a real desktop, they asked for a revert: the semantic channel improved memory search, but the visualization was not necessary.
+
+The revert removed only the visualization (`lib/semantic-map.js`, `lib/recall-trace.js`, `lib/graph-semantic.js` and their actions/client code) and **kept** hybrid retrieval plus the generic label-density guard added in the same commit. This is a "we tried it, measured it, and said no" example, not an unbuilt idea.
+
+### Screenshots
+
+![Overview: KPIs, 371-day heatmap, composition and recent changes](assets/panel-overview.png)
+![Graph: an untruncated link graph within scope](assets/panel-graph.png)
+![Search: lexical results page with filter chips](assets/panel-search.png)
+
+> These screenshots were captured in the 2026-10-31 content round. Since then the health page gained four gauges and a review card, and the graph defaults to Morandi group colours; when this README was rewritten these images were known not to be pixel-accurate for 2.2.0.
+
+---
+
+## Architecture: one protocol, three adapters, one transaction engine
 
 ```mermaid
 flowchart TB
-  subgraph hosts["宿主：只负责接线"]
+  subgraph hosts["Hosts: wiring only"]
     direction LR
-    dsh["DSH 宿主<br/>六个 mem_* 工具<br/>会话钩子：简报 / 召回<br/>插件页：面板、图谱、设置"]
-    codex["Codex<br/>MCP server、会话钩子、本地面板<br/>复用同一套 lib/ 与 vault"]
-    antigravity["Antigravity 插件<br/>多工作区 MCP server<br/>SessionStart / PreInvocation / PostToolUse / Stop<br/>aux-pane Memory sidecar + worker"]
+    dsh["DSH host<br/>six mem_* tools<br/>session hooks: brief / recall<br/>plugin page: panel, graph, settings"]
+    codex["Codex<br/>MCP server, hooks, local panel<br/>shares lib/ and the vault"]
+    antigravity["Antigravity plugin<br/>multi-workspace MCP<br/>SessionStart / PreInvocation / PostToolUse / Stop<br/>aux-pane Memory sidecar + worker"]
   end
 
-  subgraph libs["lib/：记忆协议的实现（依赖只能向下）"]
+  subgraph libs["lib/: the memory protocol (imports only downward)"]
     direction TB
-    entry["L8-L12 入口与装配<br/>lib/index.js apply：校验配置 -> 建服务 -> 注册工具 / 钩子 / 路由"]
-    orch["L5-L7 编排：读链、写链、整理<br/>brief · prompt-recall · capture · distill · curation · hot"]
-    domain["L2-L4 领域与策略（与宿主无关）<br/>memory · vault · transaction · pending · search · hybrid-recall · config · index-db"]
-    leaf["L0-L1 叶子与单域<br/>fs-atomic · pointer · frontmatter · paths · model-egress · model-transport"]
+    entry["L8-L12 entry and assembly<br/>lib/index.js apply: validate config -> build services -> register tools / hooks / routes"]
+    orch["L5-L7 orchestration: read chain, write chain, curation<br/>brief · prompt-recall · capture · distill · curation · hot"]
+    domain["L2-L4 domain and policy (harness-independent)<br/>memory · vault · transaction · pending · search · hybrid-recall · config · index-db"]
+    leaf["L0-L1 leaves and single-domain parts<br/>fs-atomic · pointer · frontmatter · paths · model-egress · model-transport"]
   end
 
-  vault["Obsidian vault（唯一权威）<br/>Projects/&lt;项目目录&gt;/<br/>Decisions · Conventions · Pitfalls · Docs · Daily · Inbox<br/>_meta/hot.md · user.md<br/>纯 Markdown：人可读、可 git、可搜索"]
-  index["索引 / 运行态<br/>$DSH_HOME/data/obsidian-mem/<br/>index 数据库 · pending 队列 · locks · receipts<br/>可重建、可删除（pending 队列除外）"]
-  model["模型端点（默认关闭）<br/>distill.transport=http -> OpenAI 兼容 /chat/completions<br/>retrievalProvider + egress=remote<br/>凭据只配环境变量名；缺失不打开 socket；非 2xx 只报状态码"]
+  vault["Obsidian vault (the only authority)<br/>Projects/&lt;project&gt;/<br/>Decisions · Conventions · Pitfalls · Docs · Daily · Inbox<br/>_meta/hot.md · user.md<br/>plain Markdown: readable, git-able, searchable"]
+  index["Index / runtime state<br/>$DSH_HOME/data/obsidian-mem/<br/>index db · pending queue · locks · receipts<br/>rebuildable, deletable (except the pending queue)"]
+  model["Model endpoints (off by default)<br/>distill.transport=http -> OpenAI-compatible /chat/completions<br/>retrievalProvider + egress=remote<br/>credential is an env-var NAME only; missing -> no socket; non-2xx -> status only"]
 
   dsh --> entry
   codex --> entry
@@ -181,10 +181,10 @@ flowchart TB
   entry --> orch
   orch --> domain
   domain --> leaf
-  orch -->|事务写| vault
-  domain -->|读缓存| index
-  vault -.->|重建| index
-  leaf -.->|只有显式配置才出网| model
+  orch -->|transactional write| vault
+  domain -->|read cache| index
+  vault -.->|rebuild| index
+  leaf -.->|only an explicit config goes online| model
 
   classDef authority fill:#fff7ed,stroke:#f59e0b,stroke-width:1.5px
   classDef off fill:#f8fafc,stroke:#cbd5e1,stroke-dasharray:6 5
@@ -194,112 +194,112 @@ flowchart TB
   class entry,orch,domain,leaf band
 ```
 
-三句话：
+In three sentences:
 
-1. **产品是 vault**，不是这个插件：`lib/` 只是把会话、模型与时序翻译成 Markdown 的适配器；索引和缓存都能重建，vault 是唯一权威。
-2. **两条可靠链路**：读链在会话开始与每一轮注入预算化导航与少量片段；写链把提交回合放进持久队列，用一次无工具调用的模型调用抽取决策/踩坑/约定，再经事务引擎落盘。
-3. **一套实现服务三个入口**：DSH 宿主插件（工具 + 钩子 + 可选 web 路由）、Codex（MCP server、`SessionStart` / `UserPromptSubmit` / `Stop` 钩子与本地回环面板）与 Antigravity（多工作区 MCP + 全生命周期钩子 + 原生 sidecar/应用面板 + 配置继承），没有第二套记忆实现。
+1. **The product is the vault**, not the plugin: `lib/` only translates sessions, models and timing into Markdown; the index and caches are rebuildable, and the vault is the only authority.
+2. **Two reliable chains**: the read chain injects budgeted navigation and a few snippets at session start and on every turn; the write chain stages a committed turn in a durable queue, makes one tool-free model call to extract decisions/pitfalls/conventions, and applies them through the transaction engine.
+3. **One implementation serves three entry points**: the DSH host plugin (tools + hooks + optional web routes), Codex (MCP server, `SessionStart`/`UserPromptSubmit`/`Stop` hooks, and loopback panel), and Antigravity (multi-workspace MCP + full lifecycle hooks + native sidecar/app panel + config inheritance); there is no second memory implementation.
 
-### 一次会话里的三次读、一条写链
+### Three reads and one write chain per session
 
 ```mermaid
 sequenceDiagram
   autonumber
-  participant U as 用户
-  participant H as DSH 宿主
-  participant R as lib 读链
+  participant U as User
+  participant H as DSH host
+  participant R as lib read chain
   participant V as Obsidian vault
-  participant W as lib 写链
-  participant M as 模型端点（默认关闭）
-  participant T as 事务引擎
+  participant W as lib write chain
+  participant M as Model endpoint, off by default
+  participant T as Transaction engine
 
-  Note over U,M: 读：会话开始与每一轮
-  H->>R: agent/session-start、agent/pre-step
-  R->>R: buildBrief 等索引就绪，最多 5 秒
-  R->>V: 读 _meta/user.md、hot 层、hub、约定预览、最近 5 条
-  R-->>H: 简报 <= 6,000 码点，装不下给 mem_brief 分页
-  R->>V: 每轮提示召回，<= 3 条 / 900 码点
-  R-->>H: 引用数据 + 来源标记 + 简短片段
-  H-->>U: 回合继续（注入失败 fail-open）
+  Note over U,M: Read: session start and every turn
+  H->>R: agent/session-start, agent/pre-step
+  R->>R: buildBrief waits for the index, at most 5 s
+  R->>V: read _meta/user.md, hot layer, hub, convention preview, recent 5
+  R-->>H: brief <= 6,000 code points, paging via mem_brief when it does not fit
+  R->>V: per-turn prompt recall, <= 3 notes / 900 code points
+  R-->>H: quoted data + source tag + short snippet
+  H-->>U: the turn continues (injection failure is fail-open)
 
-  Note over U,M: 写：回合结束之后
+  Note over U,M: Write: after a committed turn
   H->>W: session/event -> turn/end
-  W->>W: 白名单投影 + 凭证扫描 + 合并空闲窗口
-  W->>W: pending 队列：job 先落盘（0600）再推水位
-  W->>M: 一次无工具调用（蒸馏，严格 JSON + evidence seq）
-  M-->>W: 候选 -> 校验与分流
-  W->>T: accepted 需用户确认，否则 provisional
-  T->>T: 整库锁 -> 清单 -> 暂存 fsync -> 发布 -> 收据
-  T->>V: 写入 Markdown，改旧文件前先存 _meta/.history
-  W->>V: index.refresh，索引只是缓存
-  Note over W,M: 无路由 / 无绑定 -> deferred；失败 -> 终态保留原始输出
+  W->>W: whitelist projection + credential scan + idle-window merge
+  W->>W: pending queue: job persisted (0600) before the floor advances
+  W->>M: one tool-free call (distillation, strict JSON + evidence seqs)
+  M-->>W: candidates -> validation and routing
+  W->>T: accepted needs user confirmation, otherwise provisional
+  T->>T: whole-vault lock -> manifest -> staged fsync -> publish -> receipt
+  T->>V: write Markdown, old bytes go to _meta/.history first
+  W->>V: index.refresh (the index is only a cache)
+  Note over W,M: no route or binding -> deferred, failure -> terminal, raw output kept
 ```
 
-| 路径 | 何时 | 预算 / 约束 | 失败方式 |
+| Path | When | Budget / constraints | Failure mode |
 |---|---|---|---|
-| 会话简报 | 会话开始，hot 变化时最多一次 delta | 6,000 码点上限（Tier-2 默认紧凑目标 1,800）；装不下给 `mem_brief` 分页 | fail-open，不阻塞回合 |
-| 每轮提示召回 | 每次 `agent/pre-step`，查询取真实用户消息 | ≤3 条、900 码点、摘要 ≤140；ACT-R/FSRS 会话衰减与哈希变更重激活 | 无内容 → 每会话最多一条弃权提示 |
-| 六个工具 | 模型主动调用 | 封闭契约：`mem_search / mem_read（view="full"\|"excerpt"） / mem_write / mem_log / mem_brief / mem_admin` | 返回结构化错误，不抛给宿主 |
-| 自动蒸馏 | `turn/end` 后进入队列 | 一次无工具调用；strict JSON + evidence seq；maxItems 12 | 无路由 → deferred；失败 → 终态保留原始输出 |
-| 事务写入 | 候选通过校验后 | 整库锁、暂存 + fsync、发布、收据 | 冲突 → 保留现状并停止自动写 |
+| Session brief | session start; at most one delta when hot changes | 6,000 code points (Tier-2 compact target 1,800); paging via `mem_brief` when it does not fit | fail-open, never blocks a turn |
+| Per-turn prompt recall | every `agent/pre-step`, query from the real user message | ≤3 notes, 900 code points, snippet ≤140; ACT-R/FSRS session decay & hash re-activation | no useful content → at most one abstain notice per session |
+| Six tools | model-initiated | closed contract: `mem_search / mem_read (view="full"\|"excerpt") / mem_write / mem_log / mem_brief / mem_admin` | structured errors returned, never thrown at the host |
+| Automatic distillation | after `turn/end`, through the queue | one tool-free call; strict JSON + evidence seqs; maxItems 12 | no route → deferred; failure → terminal, raw output retained |
+| Transactional write | after a candidate validates | whole-vault lock, staged + fsync, publish, receipt | conflict → keep current bytes and stop automatic writes |
 
-### 硬不变量（节选）
+### Hard invariants (excerpt)
 
-| 不变量 | 为什么 |
+| Invariant | Why |
 |---|---|
-| vault 是唯一权威，索引可重建 | 插件消失、索引损坏都不损坏记忆 |
-| 所有 vault 写入走事务引擎 | 崩溃可恢复、并发可检测、不覆盖人类编辑 |
-| 人类文件零修改 | 插件只能写自己的机器域；建议进 `收件箱/` |
-| 只写机器域（决策/约定/踩坑/任务态/文档），不写"关于用户"的洞察 | `_meta/user.md` 归用户；外部材料只链接，不摘要进记忆 |
-| 注入是带预算、带来源标记的**引用数据** | 防止 vault 内容被当成指令；超预算给分页而不是截断 |
-| turn/end 先落盘再调模型；成功后收据先写再删 job | 至少一次投递；重启不重复调用模型 |
-| 网络默认关闭；`egress: remote` 是显式决定 | 端点可以是本机或远端；默认不出网，凭据只以环境变量名出现 |
-| 六个工具是模型唯一接口，契约封闭 | 换 harness 不失语义；Codex 与 Antigravity 从同一份 `TOOL_PARAMETERS` 派生 |
-| 诊断内容无关、永不抛错 | 可分享给 issue，且不泄露正文/路径/查询/密钥 |
-| 架构与文件大小是测试，不是口头约定 | 无环、只向下、同层不互引；变胖要显式决定 |
+| The vault is the only authority; the index is rebuildable | The plugin or the index can disappear without damaging memory |
+| Every vault write goes through the transaction engine | Crash recovery, concurrency detection, no overwriting human edits |
+| Zero modification of human files | The plugin only writes its own machine-owned domains; suggestions go to `Inbox/` |
+| Only machine-owned domains (decisions/conventions/pitfalls/task state/docs), never "insights about the user" | `_meta/user.md` belongs to the user; external material is linked, never summarized into memory |
+| Injection is budgeted, source-tagged **quoted data** | Vault content must not become instructions; over-budget content is paged, not truncated |
+| turn/end persists before any model call; the receipt is written before the job is deleted | At-least-once delivery; a restart never re-calls the model for the same work |
+| Network is off by default; `egress: remote` is an explicit decision | Endpoints may be local or remote; credentials appear only as environment-variable names |
+| The six tools are the model's only interface, with a closed contract | Changing harness does not lose semantics; Codex and Antigravity derive from the same `TOOL_PARAMETERS` |
+| Diagnostics are content-blind and never throw | They can be attached to an issue without leaking bodies, paths, queries or keys |
+| Architecture and file size are tests, not conventions | No cycles, downward-only, no same-layer imports; growth requires an explicit decision |
 
-### 分层
+### Layers
 
-`lib/` 有 103 个模块，按 L0–L12 分层，依赖只能向下：入口与装配（L8–L12）→ 编排与后台任务（L5–L7）→ 领域与策略（L2–L4：memory、vault、transaction、pending、search、hybrid-recall、config、index-db）→ 叶子与单域（L0–L1：fs-atomic、pointer、frontmatter、paths、model-egress、model-transport）。层号与行数预算都由测试读取真实 import 图强制。
+`lib/` has 103 modules in L0–L12, and imports may only go downward: entry and assembly (L8–L12) → orchestration and background work (L5–L7) → domain and policy (L2–L4: memory, vault, transaction, pending, search, hybrid-recall, config, index-db) → leaves and single-domain parts (L0–L1: fs-atomic, pointer, frontmatter, paths, model-egress, model-transport). Layer numbers and line budgets are enforced by a test that reads the real import graph.
 
-### 三个入口
+### Three entry points
 
-| | DSH 宿主插件 | Codex CLI 适配器 | Antigravity 适配器 |
+| | DSH host plugin | Codex CLI adapter | Antigravity adapter |
 |---|---|---|---|
-| 入口 | Cordis `apply`：工具、会话钩子、web 路由、客户端 bundle | MCP stdio server 与 `SessionStart`、`UserPromptSubmit`、`Stop` 钩子 | 多工作区 MCP server + `hooks.json`（`SessionStart` / `PreInvocation` / `PostToolUse` / `Stop`）+ 原生 UI sidecar |
-| 读 | 会话开始/每轮注入简报与召回 | 同一个 brief 走 hook 输出；提示召回镜像 | 同一 brief、`bindHint`、hot 增量/续页、`weeklyLintHint`、`promptRecall`、`FailureStreak` 与压缩后恢复 |
-| 写 | turn/end 后自动蒸馏 | 配置 HTTP 模型后由 `Stop` 自动采集，也可通过工具写入 | `Stop`（`NO_TOOL_CALL`）投影转录进 `$DSH_HOME/data/obsidian-mem/pending/`；sidecar `createQueueWorker` 经 HTTP 路由蒸馏 |
-| 面板 | 概览 / 图谱 / 健康 / 设置页 | 共用页面组件，通过本地浏览器打开 | Antigravity 面板承载概览 / 图谱 / 检索 / 健康 / 整理审阅与设置（写 `<dataRoot>/antigravity-config.json`，只读继承 DSH YAML） |
-| 共享 | vault 协议、事务与锁、检索策略、六个工具 schema、数据根、skill、frontmatter 词表 | 同左 | 同左 |
+| Entry | Cordis `apply`: tools, session hooks, web routes, client bundle | MCP stdio server and `SessionStart`, `UserPromptSubmit`, `Stop` hooks | Multi-workspace MCP server + `hooks.json` (`SessionStart` / `PreInvocation` / `PostToolUse` / `Stop`) + native UI sidecar |
+| Read | brief and recall injected at session start / each turn | the same brief through hook output; prompt recall mirrored | same brief, `bindHint`, hot delta/continuation, `weeklyLintHint`, `promptRecall`, `FailureStreak`, compaction recovery |
+| Write | automatic distillation after turn/end | automatic capture through `Stop` with an HTTP model, plus explicit tool writes | `Stop` (`NO_TOOL_CALL`) projects transcript into `$DSH_HOME/data/obsidian-mem/pending/`; sidecar `createQueueWorker` distils via HTTP route |
+| Panel | overview / graph / health / settings page | shared page components, opened through the local browser | Antigravity panel hosting overview / graph / search / health / curation review and settings (writes `<dataRoot>/antigravity-config.json`, inherits DSH YAML read-only) |
+| Shared | vault protocol, transaction and locks, retrieval policy, six-tool schema, data root, skill, frontmatter vocabulary | same | same |
 
-### 存储位置
+### Where data lives
 
-| 位置 | 内容 | 是否权威 |
+| Location | Contents | Authoritative? |
 |---|---|---|
-| 仓库根 `.obsidian-mem` | 四字段指针：`projectId` / `slug` / `displayName` / `schema` | 是（身份） |
-| vault（默认 `~/Documents/dsh-memory`） | `Projects/<slug>--<id8>/` 下的 Docs / Decisions / Conventions / Pitfalls / Daily / Inbox，`_meta/`、`Methods/` | **唯一权威** |
-| `$DSH_HOME/data/obsidian-mem/` | index、pending、locks、transactions、receipts、diagnostics、会话/路由状态 | 缓存与运行态，可删（pending 队列除外） |
-| DSH 会话持久状态 | 已注入/已展示路径、hot 版本 | 不存正文与 prompt |
+| repo root `.obsidian-mem` | four-field pointer: `projectId` / `slug` / `displayName` / `schema` | yes (identity) |
+| vault (default `~/Documents/dsh-memory`) | `Projects/<slug>--<id8>/` with Docs / Decisions / Conventions / Pitfalls / Daily / Inbox, `_meta/`, `Methods/` | **the only authority** |
+| `$DSH_HOME/data/obsidian-mem/` | index, pending, locks, transactions, receipts, diagnostics, session/route state | cache and runtime state; deletable except the pending queue |
+| DSH persisted session state | injected/displayed paths, hot version | no bodies or prompts |
 
 ---
 
-## 快速开始
+## Quick start
 
 <a id="requirements"></a>
 
-### 环境要求
+### Requirements
 
-| 依赖 | 要求 | 依据 |
+| Dependency | Requirement | Basis |
 |---|---|---|
-| Node | `>=22.22.2` | 22.13.0 有 `node:sqlite` 但无 FTS5；22.22.2 与 25.9.0 实测通过；22.14–22.21 未测 |
-| DSH | `>=0.1.5-rc.2`（声明在 `engines.dsh`） | 本插件在 0.1.5-rc.2 ~ 0.2.1-rc.5 上验证；已安装的宿主不读该字段，它只是声明 |
-| Obsidian | 可选 | vault 是普通目录；不装 Obsidian 也能读写 |
-| 系统 | Windows / macOS / Linux | CI 覆盖 Ubuntu 与 Windows；macOS 走同一套便携路径。整理审批的 `O_NOFOLLOW` 保护仅 macOS/Linux，读写不受影响 |
+| Node | `>=22.22.2` | 22.13.0 has `node:sqlite` but no FTS5; 22.22.2 and 25.9.0 pass; 22.14–22.21 are untested |
+| DSH | `>=0.1.5-rc.2` (declared in `engines.dsh`) | verified on 0.1.5-rc.2 through 0.2.1-rc.5; installed hosts do not read this field, it is a declaration |
+| Obsidian | optional | the vault is a plain directory; read/write works without Obsidian |
+| OS | Windows / macOS / Linux | CI covers Ubuntu and Windows; macOS uses the same portable path. The curation-review `O_NOFOLLOW` protection is macOS/Linux-only; reads and writes are unaffected |
 
-### 五分钟安装
+### Five-minute install
 
-1. **选一个专用 vault 目录**：本地磁盘（iCloud / 云盘路径会被拒绝），不要混入个人知识库。
-2. **先在一次性 profile 上验证**：
+1. **Choose a dedicated vault directory** on a local disk (iCloud / cloud-storage paths are refused), not inside your personal knowledge base.
+2. **Verify on a throwaway profile first**:
 
    ```sh
    export DSH_HOME=$(mktemp -d)
@@ -307,144 +307,148 @@ sequenceDiagram
    dsh --profile memcheck --dump-config | grep -n obsidian-mem
    ```
 
-   期望输出包含 `- id: obsidian-mem` 与 `name: dsh-obsidian-mem`。生产环境建议按 commit 锁定：`...add github:bonerush/dsh-obsidian-mem#<commit>`。
+   Expected: `- id: obsidian-mem` and `name: dsh-obsidian-mem`. Pin production to a commit: `...add github:bonerush/dsh-obsidian-mem#<commit>`.
 
-3. **装进实际使用的 profile**：
+3. **Install into the profile you actually use**:
 
    ```sh
    dsh plugin --profile web add github:bonerush/dsh-obsidian-mem
    ```
 
-   本地仓库用 `"link:$PWD"` 作为依赖。
+   For a local checkout use `"link:$PWD"` as the dependency.
 
-4. **完全重启 DSH**（插件只在进程启动时加载），并新建一个会话。
-5. **在 Obsidian 中打开 vault 目录**为仓库。插件第一次写入时才创建项目目录；不会改已有笔记或类型注册表，只在自己刚创建的目录里 `git init`（从不提交）。
+4. **Fully restart DSH** (plugins load once per process), then open a new session.
+5. **Open the vault directory in Obsidian** as a vault. The plugin creates the project directory on the first write; it never edits existing notes or the type registry, and only runs `git init` on a directory it just created (and never commits).
 
-### 验证是否生效
+### Verify it works
 
-| 检查 | 期望 |
+| Check | Expected |
 |---|---|
-| 插件已挂载 | 插件列表有 `obsidian-mem` 行 |
-| 项目已绑定 | 第一次 `mem_write` / `mem_log` 会绑定一个无指针的 Git 仓库；读永远不会自动绑定；非 Git 目录在显式 `mem_admin` 绑定前只读 |
-| 简报已注入 | 每会话一次，≤`briefBudgetChars` |
-| 热层续页 | ≤2 次自动续页，不改变会话生成 |
-| 约定预览 | 按持久锚点轮换；176 条约定的 vault 能在多次会话里看全 |
-| 召回 | 每轮最多 3 条匹配笔记，≤900 码点 |
-| 中文检索 | 单字与多字 CJK 查询都能命中 |
-| vault 文件 | 是真实可打开的 Markdown，不是数据库导出 |
+| Plugin mounted | an `obsidian-mem` row in the plugin list |
+| Project bound | the first `mem_write` / `mem_log` binds a pointerless Git repo; reads never auto-bind; a non-Git directory stays read-only until an explicit `mem_admin` bind |
+| Brief injected | once per session, ≤`briefBudgetChars` |
+| Hot continuation | ≤2 automatic continuations, without changing the session generation |
+| Convention preview | rotates from a persisted anchor; a 176-convention vault is fully visible across session starts |
+| Recall | at most 3 matching notes per turn, ≤900 code points |
+| CJK search | single-character and multi-character CJK queries both hit |
+| Vault files | real Markdown you can open, not a database export |
 
 ---
 
-## 配置
+<a id="配置"></a>
 
-### 在插件页修改
+## Configuration
 
-DSH 插件详情页的"配置"区可以编辑全部字段（基础 / 采集与整理 / 上下文预算 / 模型蒸馏 / 检索 / 其他）。保存写入 `$DSH_HOME/profiles/<profile>/cordis.patch.yml`，约 1–2 秒重载；页面开关是 `enabled`，不在表单里。
+### Edit from the plugin page
 
-- 由 home 层 `$DSH_HOME/cordis.patch.yml` 提供的行会覆盖 profile 行，此时页面只读。
-- 补丁层**不深合并**：内联 `config:` 必须写全对象（包括 `distill`）。
-- 未知键是加载错误，不是 no-op。
+The DSH plugin detail page's configuration section edits every field (Basic / Capture and curation / Context budget / Model distillation / Retrieval / Other). Saves go to `$DSH_HOME/profiles/<profile>/cordis.patch.yml` and reload in about 1–2 seconds; the page switch is `enabled`, which is not part of the form.
 
-### 关键字段
+- A row supplied by the home layer `$DSH_HOME/cordis.patch.yml` overrides the profile row, and the page is read-only in that case.
+- Patch layers do **not** deep-merge: an inline `config:` must list the whole object (including `distill`).
+- Unknown keys are load errors, not no-ops.
 
-| 字段 | 默认 | 说明 |
+### Key fields
+
+| Field | Default | Meaning |
 |---|---|---|
-| `vaultPath` | `~/Documents/dsh-memory` | 必须是本地磁盘 |
-| `initGitOnCreate` | `true` | 只在本插件刚创建的 vault 目录 `git init`，从不提交 |
-| `injectBrief` / `bindHint` | `true` | 简报注入；未绑定会话的一次性提示（`bindHint`） |
-| `briefBudgetChars` / `recallBudgetChars` | `6000` / `900` | 两个独立预算；每轮召回不占简报额度 |
-| `briefConventionMode` | `summary` | `summary` 给可寻址预览；`flat` 列全部名字（更贵） |
-| `hotCapacityChars` / `hotArchiveRatio` | `9000` / `0.67` | hot 层存储上限；超限折叠 `已完成` 为指针行 |
-| `autoCapture` / `autoCurate` / `autoReview` | `true` | `autoCurate` 只控制自动整理触发；面板/CLI 仍可用 |
-| `captureIdleMs` | `90000` | 空闲窗口内合并连续回合为一个 distill job |
-| `retrievalEngine` | `hybrid` | `lexical` / `sparse` / `hybrid`；`hybrid` 在 provider 未配置时自动退回词法并记录原因 |
-| `retrievalProvider` | `enabled:false`、`egress:loopback` | `enabled` 后按 `egress`（loopback / remote）、`apiStyle`（embed / openai）、`endpoint`、`model`、`dimensions`、`timeoutMs`、`rerank` 配置 |
-| `retrievalProvider.apiKeyEnv` | `""` | **环境变量名**，不是密钥；请求前才读取，缺失 → `provider-credential` 且不打开 socket |
-| `distill.transport` | `host` | `host` 用宿主 llm（endpoint 必须为空）；`http` 由插件直接调 OpenAI 兼容 `/chat/completions`（Codex / Antigravity / TUI / CLI 也能蒸馏） |
-| `distill.egress` / `endpoint` / `apiStyle` / `apiKeyEnv` | `loopback` / `""` / `openai-chat` / `""` | 与检索同一套 egress 规则；`http` 必须给 endpoint，`host` 禁止给 |
-| `distill.maxItems` / `minConfidence` | `12` / `0.75` | 超过上限整批拒绝；低于置信度进 Inbox |
-| `distill.maxInputChars` / `maxOutputTokens` / `timeoutMs` / `maxRetries` | `24000` / `4000` / `60000` / `3` | 失败是终态并保留原始输出，可显式重试 |
-| `distill.dryRun` | `false` | 只写 run 回执，不写 vault；第一次接远端建议先用它 |
-| `indexBackend` | `auto` | `auto` 在 FTS5 不可用时退回 scan 并报告；`sqlite` 会显式失败 |
-| `ignoreGlobs` | `[]` | 只支持 `*` / `**` / `?` 与路径字符；绝对路径、`..`、否定、花括号/字符类会被拒绝 |
+| `vaultPath` | `~/Documents/dsh-memory` | must be on a local disk |
+| `initGitOnCreate` | `true` | `git init` only in a vault directory this plugin just created; never commits |
+| `injectBrief` / `bindHint` | `true` | brief injection; the one-time unbound-session hint (`bindHint`) |
+| `briefBudgetChars` / `recallBudgetChars` | `6000` / `900` | two independent budgets; per-turn recall does not consume the brief |
+| `briefConventionMode` | `summary` | `summary` gives an addressable preview; `flat` lists every name (more expensive) |
+| `hotCapacityChars` / `hotArchiveRatio` | `9000` / `0.67` | hot-layer storage cap; over-capacity folds `已完成` (completed) items into pointer lines |
+| `autoCapture` / `autoCurate` / `autoReview` | `true` | `autoCurate` only controls automatic curation triggers; the panel and CLI keep working |
+| `captureIdleMs` | `90000` | consecutive turns within the idle window merge into one distill job |
+| `retrievalEngine` | `hybrid` | `lexical` / `sparse` / `hybrid`; with no provider configured, `hybrid` falls back to lexical and records why |
+| `retrievalProvider` | `enabled:false`, `egress:loopback` | once `enabled`: `egress` (loopback / remote), `apiStyle` (embed / openai), `endpoint`, `model`, `dimensions`, `timeoutMs`, `rerank` |
+| `retrievalProvider.apiKeyEnv` | `""` | the **environment-variable name**, not the secret; read immediately before the request; missing → `provider-credential` with no socket opened |
+| `distill.transport` | `host` | `host` uses the host llm (endpoint must be empty); `http` calls an OpenAI-compatible `/chat/completions` directly, so Codex / Antigravity / TUI / CLI can distil too |
+| `distill.egress` / `endpoint` / `apiStyle` / `apiKeyEnv` | `loopback` / `""` / `openai-chat` / `""` | same egress rules as retrieval; `http` requires an endpoint, `host` forbids one |
+| `distill.maxItems` / `minConfidence` | `12` / `0.75` | over-limit batches are refused whole; below min confidence goes to the Inbox |
+| `distill.maxInputChars` / `maxOutputTokens` / `timeoutMs` / `maxRetries` | `24000` / `4000` / `60000` / `3` | failure is terminal and keeps the raw output; retry is explicit |
+| `distill.dryRun` | `false` | writes run receipts only, no vault changes; use it first when wiring a remote route |
+| `indexBackend` | `auto` | `auto` falls back to scan and reports when FTS5 is unavailable; `sqlite` fails loudly |
+| `ignoreGlobs` | `[]` | only `*` / `**` / `?` and path characters; absolute paths, `..`, negation, braces and character classes are refused |
 
-整理提案的批准路径：面板"健康 → 待审阅"、终端 `dsh-obsidian-mem-review --vault <path> <id>`、或有界自动复核。自动整理**不得**静默合并/归档/supersede/删除源笔记。
+Curation proposals can be approved from the panel (Health → pending review), from the terminal via `dsh-obsidian-mem-review --vault <path> <id>`, or by bounded automatic review. Automatic curation must **never** silently merge, archive, supersede or delete a source note.
 
 ---
 
-## 隐私边界
+<a id="隐私边界"></a>
 
-- **发送前先落盘**：whitelist 投影（真实用户消息、最终回复、工具名 + 成败、有界文件路径）先在 `$DSH_HOME/data/obsidian-mem/pending/` 以 0700/0600 落盘，再调用模型；原始会话记录不进 vault。
-- **不发送**：插件注入、推理块、原始工具输出、工具参数、子 agent 转录、凭证文件、环境变量。
-- **凭证擦洗**：确定性扫描会**整条跳过**看起来像凭证的消息并记录；不是穷举，未识别的秘密仍可能到达模型。
-- **目的地**：只有配置的模型路由或会话上一次记录的路由；没有路由就 deferred，不默认调用；无遥测。
-- **出网**：`egress: loopback` 只接受字面 `127.0.0.1` / `::1`；`remote` 是显式决定，会在检索诊断里记录。端点拒绝内嵌凭证、query、fragment；从不跟随重定向；非 2xx 只报状态码，不回显上游正文；密钥经 `redactSecret` 从错误/诊断/日志中清除。
-- **面板**：只读基线；只有五个 preview → confirm 写操作能写；loopback / same-origin 栅栏（含 `dsh-app://` 代理）。
+## Privacy and security boundaries
+
+- **Persist before send**: a whitelisted projection (real user messages, final assistant reply, tool names + success/failure, bounded file paths) is written under `$DSH_HOME/data/obsidian-mem/pending/` with 0700/0600 before any model call; raw session transcripts never enter the vault.
+- **Never sent**: plugin injections, reasoning blocks, raw tool output, tool arguments, subagent transcripts, credential files, environment variables.
+- **Credential scrub**: a deterministic scan **skips the whole message** when it looks like a credential and records it; it is not exhaustive, so unrecognised secrets may still reach the model.
+- **Destination**: only the configured model route or the session's last recorded route; without a route the job is deferred, never defaulted; no telemetry.
+- **Egress**: `egress: loopback` accepts the literal `127.0.0.1` / `::1` only; `remote` is an explicit decision recorded on the search diagnostic. Endpoints reject embedded credentials, query strings and fragments; redirects are never followed; non-2xx responses report the status only and never echo the upstream body; secrets are removed from errors/diagnostics/logs via `redactSecret`.
+- **Panel**: read-only baseline; only the five preview → confirm actions can write; loopback / same-origin fences (including the `dsh-app://` proxy).
 
 ---
 
 <a id="honest-limits"></a>
 
-## 诚实边界
+## Honest limits
 
-以下边界都是设计的一部分，写出来是为了让启用写入前能判断：
+These are design boundaries, written down so you can judge the tool before enabling writes:
 
-- 索引只是缓存，vault 才是事实来源；索引可删、可重建，但 data root 里的 pending 队列不能随便删。
-- vault 必须在本地磁盘：iCloud / CloudStorage 会被拒绝（无数据占位符读取不安全，同步客户端可能把占位符误读成删除）；已知边界只声明 macOS 的两个根，未知 provider 会暂停并报告。
-- Obsidian 的 `.obsidian/types.json` 属性注册表**无法离线读取**：预检只能看到笔记字节里的类型，最多读前 64 KiB，并报告上限。
-- 日期永远不来自 mtime/ctime/birthtime；索引只用 mtime+size 作为过期提示。
-- 硬链接/bind mount 不可见，`lstat` 与 `open` 之间存在 TOCTOU 窗口；事务用排他创建、替换前校验 hash、修改前快照、冲突时停止来自动兜底。威胁模型是单用户本地，不是多租户沙箱。
-- 语义检索受候选召回限制：cross-lingual 与 deictic 类别的 gold 不一定在词法并集里；`sparse` 找不到索引从未匹配到的同义词；900 码点注入路径尚未在真实会话中测量。混合召回的线上触发率、near-miss 频率、弱匹配阈值在其他模型上的适用性都未验证。
-- 回执是"已投递"的观察，不等同于"模型已注意"；面板写操作是 preview-confirmed，不是两阶段提交（60 秒内重放可用）；跨进程锁是全仓库最少测试的部分。
-- 未验证清单的唯一权威位置是 `CHANGELOG.md`（1.0.0 的 *Known limitations and remaining risks* + 每个 Unreleased 条目）。README 不重复、也不穷尽它们。
+- The index is only a cache; the vault is the source of truth. The index can be deleted and rebuilt, but the pending queue under the data root must not be thrown away casually.
+- The vault must be on a local disk: iCloud / CloudStorage are refused (dataless placeholder reads are unsafe, and sync clients can misread placeholders as deletion); unknown providers pause and report. Only the two documented macOS roots are claimed.
+- Obsidian's `.obsidian/types.json` property registry **cannot be read offline**: preflight sees only types present in note bytes, reads at most the first 64 KiB, and reports the bound.
+- Dates never come from mtime / ctime / birthtime; the index uses mtime+size only as a staleness hint.
+- Hard links and bind mounts are invisible, and a TOCTOU window exists between `lstat` and `open`; the transaction narrows it with exclusive creation, hash verification before replacement, snapshots before modification and stopping on conflict. The threat model is single-user local, not a multi-tenant sandbox.
+- Semantic retrieval is bounded by candidate recall: cross-lingual and deictic gold notes are not guaranteed to be in the lexical union; `sparse` cannot find synonyms the index never matched; the 900-code-point injection path has not been measured in real sessions. Hybrid live trigger rate, near-miss frequency, and the weak-tier threshold's applicability to other models are unverified.
+- A receipt is an observation that something was delivered, not proof the model paid attention; panel writes are preview-confirmed, not two-phase-committed (replay works within 60 seconds); the cross-process lock is the least-tested part of the repository.
+- The authoritative list of unverified items is `CHANGELOG.md` (1.0.0's *Known limitations and remaining risks* plus every Unreleased entry). This README neither repeats nor exhausts them.
 
 ---
 
-## 故障恢复
+## Failure recovery
 
-| 症状 | 先看 / 处理 |
+| Symptom | First look / action |
 |---|---|
-| `vault-cloud-managed` | vault 在云盘路径；换到本地磁盘 |
-| 文件被系统 offload | 该文件的更新暂停，不会被写成空；恢复到本地后重试 |
-| bootstrap 时报属性类型冲突 | 插件不会改笔记 frontmatter；按提示修属性或换目录 |
-| 写入冲突 / generated block hash 冲突 | 保留现状、停止自动写；手工合并后重试 |
-| 检索 not-ready | `mem_admin` 的 index status / rebuild；vault 不动 |
-| job failed | `mem_admin` jobs + retry；`too-many-items` 是终态但保留原始输出，提高 `maxItems` 后重试不会重新调模型 |
-| job deferred | 无路由 / 无绑定 / 校验拒绝；每个空闲窗口重试 |
-| 崩溃后 | 启动时先恢复未完成事务；锁文件损坏可手删单个锁；死锁持有者按 pid 自动回收 |
-| hot-over-capacity | `mem_admin` hot status → hot compact；仍满则提高 `hotCapacityChars` |
-| 仓库拒绝写入 | remote 不匹配 / projectId 冲突 / worktree 兄弟目录：`mem_admin` bind show / retain / fork；插件从不自动改指针 |
-| 普通目录只读 | `mem_admin` bind local |
-| 记忆静默缺失 | 未绑定时读路径永远不构建记忆；检查 `mem_admin` projects。读不会绑定，第一次写才会 |
-| 整理提案一直待审 | 设计如此；`dsh-obsidian-mem-review --vault <path> <id>` 或面板"健康 → 待审阅" |
-| 简报像是旧的 | 客户端缓存；下一次完整扫描重建 |
+| `vault-cloud-managed` | the vault is on a cloud path; move it to local disk |
+| A file got offloaded | updates for that file pause and are never written as empty; retry after it returns to local |
+| Property-type conflict on bootstrap | the plugin never rewrites note frontmatter; fix the property or choose another directory |
+| Write / generated-block hash conflict | current bytes are kept and automatic writes stop; reconcile by hand |
+| Search not-ready | `mem_admin` index status / rebuild; the vault is untouched |
+| Job failed | `mem_admin` jobs + retry; `too-many-items` is terminal but keeps the raw output; retrying after raising `maxItems` does not call the model again |
+| Job deferred | no route / no binding / validation refusal; retried in each idle window |
+| After a crash | unfinished transactions recover on startup; a corrupt lock file can be deleted individually; a dead holder is reclaimed by pid |
+| hot-over-capacity | `mem_admin` hot status → hot compact; still full → raise `hotCapacityChars` |
+| The repository refuses writes | remote mismatch / projectId conflict / sibling worktree: `mem_admin` bind show / retain / fork; the plugin never edits the pointer automatically |
+| A plain directory stays read-only | `mem_admin` bind local |
+| Memory silently absent | unbound reads never build memory; check `mem_admin` projects. Reads never bind; the first write does |
+| A curation proposal stays pending | by design; `dsh-obsidian-mem-review --vault <path> <id>` or the panel's Health → pending review |
+| The brief looks stale | client cache; the next complete scan rebuilds it |
 
 ---
 
-## 开发与发布
+## Development and releases
 
 ```sh
-npm ci                  # 按 lockfile 安装
-npm test                # 临时 DSH_HOME + node --test test/*.test.js
-npm run check           # lint → format:check → types → prepack（套件 + pack 契约）→ pack:check（真实 tarball）
-npm run prepack         # 只读：套件 + 包契约，不构建、不启动 Obsidian
+npm ci                  # install exactly the lockfile
+npm test                # throwaway DSH_HOME + node --test test/*.test.js
+npm run check           # lint → format:check → types → prepack (suite + pack contract) → pack:check (real tarball)
+npm run prepack         # read-only: suite + package contract, never builds, never launches Obsidian
 ```
 
-- `npm run types` 是**逐文件棘轮**：只有 `tsconfig.json` 登记且带 `// @ts-check` 的文件被检查，`test/repo-hygiene.test.js` 保证两个列表一致。
-- 架构规则在 `test/architecture.test.js`：真实 import 图、L0–L12 层号、只向下、无环、同层不互引、行数预算（实测 + 30 向上取整到 50）。
-- 发布不是 `npm publish`：release 是 git tag + GitHub Release。`release.yml` 先跑 `npm run check`，问远端"这个版本是否已有 tag"；没有就 bootstrap 打 tag、发 Release（tarball `dsh-obsidian-mem-<version>.tgz`）；有则拒绝没有真实 Unreleased 条目的 lib/ 变更，自动 bump 补丁并移动 CHANGELOG。自 1.0.0 起，六个工具名/参数、vault 协议与配置键是 SemVer 兼容承诺。
-- README 双语对等：`README.md` 与 `README.zh.md` 同一次改动一起改，然后 `git hash-object README.md README.zh.md` 回填 `README.i18n.yaml`。
+- `npm run types` is a **per-file ratchet**: only files listed in `tsconfig.json` and marked `// @ts-check` are checked, and `test/repo-hygiene.test.js` keeps the two lists equal.
+- Architecture rules live in `test/architecture.test.js`: real import graph, L0–L12 layers, downward-only, no cycles, no same-layer imports, and line budgets (measured + 30, rounded up to 50).
+- Releases are not `npm publish`: a release is a git tag plus a GitHub Release. `release.yml` runs `npm run check`, asks the remote whether this version already has a tag, and if not bootstraps: tags the commit, publishes the Release with `dsh-obsidian-mem-<version>.tgz`. If the tag exists, a lib/ change without a real Unreleased entry is refused, the patch is bumped and the CHANGELOG section is moved. Since 1.0.0, the six tool names/parameters, the vault protocol and the config keys are SemVer compatibility promises.
+- The README pair (`README.md` and `README.zh.md`) changes in the same commit; both files are English, and `git hash-object README.md README.zh.md` is written back into `README.i18n.yaml`.
 
 ---
 
-## 许可证
+## License
 
-MIT。图谱 worker 内打包的 D3 模块（`d3-force` / `d3-quadtree` / `d3-dispatch` / `d3-timer`）为 ISC，许可声明收集在 `lib/graph-worker.LICENSE`；力导向参数移植自 Obsidian 1.14.4 的 D3 fallback，出处与测量见 `docs/obsidian-graph-source.md`。
+MIT. The D3 modules bundled into the graph worker (`d3-force` / `d3-quadtree` / `d3-dispatch` / `d3-timer`) are ISC; their notices are collected in `lib/graph-worker.LICENSE`. The force-layout constants are ported from Obsidian 1.14.4's D3 fallback; provenance and measurements are in `docs/obsidian-graph-source.md`.
 
-## 更多文档
+## Further documentation
 
-- [`docs/guide/`](docs/guide/README.md)：一小时项目指南（概念、架构、会话、存储、可靠性、排障、Codex）
-- [`antigravity/README.md`](antigravity/README.md)：Antigravity 适配器总览、DSH 配置继承与本地安装（`node antigravity/prepare.mjs --install`）
-- [`docs/p0-compatibility.md`](docs/p0-compatibility.md)：宿主事实测量（会话、事件、`ctx.llm`、注入时序）
-- [`CHANGELOG.md`](CHANGELOG.md)：每个版本的能力与未验证清单
-- [`docs/dogfood-results.md`](docs/dogfood-results.md)、[`docs/smoke-results.md`](docs/smoke-results.md)：端到端运行记录
+- [`docs/guide/`](docs/guide/README.md): the one-hour project guide (concepts, architecture, sessions, storage, reliability, troubleshooting, Codex)
+- [`antigravity/README.md`](antigravity/README.md): Antigravity adapter overview, DSH config inheritance, and installation (`node antigravity/prepare.mjs --install`)
+- [`docs/p0-compatibility.md`](docs/p0-compatibility.md): measured host facts (sessions, events, `ctx.llm`, injection timing)
+- [`CHANGELOG.md`](CHANGELOG.md): capabilities and unverified items for every version
+- [`docs/dogfood-results.md`](docs/dogfood-results.md) and [`docs/smoke-results.md`](docs/smoke-results.md): end-to-end run records

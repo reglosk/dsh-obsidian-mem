@@ -85,7 +85,7 @@ A user who does not want to be asked can turn the notice off — `bindHint: fals
 in the DSH plugin config, `OBSIDIAN_MEM_BIND_HINT=0` for the Codex adapter — and
 this section then applies only when a tool refuses. On DSH, that plugin config —
 and every other plugin setting — can also be changed from the Plugins page (open
-the dsh-obsidian-mem bundle, then its 配置 section), not only by editing the patch
+the dsh-obsidian-mem bundle, then its configuration section), not only by editing the patch
 files by hand. The page writes the profile patch; if a hand-edited row still lives
 in the home-level patch, the section opens read-only, so tell the user to remove
 that row once first.
@@ -164,13 +164,13 @@ Never put a long convention into `hot.md` just because it grew: a convention
 that needs evidence, expiry or a successor must be its own file in `Conventions/`,
 with at most a short pointer in the hot layer.
 
-### 3.1 用户习惯 — how this user works
+### 3.1 User habits — how this user works
 
 Two layers carry the user, and they are not the same thing:
 
 | what | where | who writes it |
 |---|---|---|
-| **declared** habits — the frameworks, skills, tools and methods the user says they use | `_meta/user.md`, global, injected into every brief as 用户习惯 | **the user only**; read-only for you |
+| **declared** habits — the frameworks, skills, tools and methods the user says they use | `_meta/user.md`, global, injected into every brief as the user habits section | **the user only**; read-only for you |
 | **observed** habits — how the user actually worked, learned from sessions | `Conventions/习惯：….md` (this project) or `Methods/` (cross-project) | you, through `mem_write` / `promote` |
 
 Rules:
@@ -402,12 +402,12 @@ for you:
   (outside the vault) and changes nothing. Until it is decided, never tell the
   user such a change happened, and never write it yourself to "finish the job".
   A record carrying `decidedBy: "auto"` is different: it is a real decision the
-  plugin's own reviewer made, the user can audit it in the 健康 card's recent
+  plugin's own reviewer made, the user can audit it in the Health card's recent
   list, and the note (or its absence) already reflects it.
 - **There are three review routes, none of them a tool you can call.** A human
-  decides from the **健康** panel's **待审阅** card (open the memory panel from
-  the DSH sidebar, switch to 健康; **批准…** applies exactly that proposal,
-  **拒绝…** changes no note, and a review-only row offers only **忽略…**) or with
+  decides from the **Health** panel's **Review queue** card (open the memory panel from
+  the DSH sidebar, switch to Health; **Approve…** applies exactly that proposal,
+  **Reject…** changes no note, and a review-only row offers only **Ignore…**) or with
   the unchanged command shipped with the package:
   `dsh-obsidian-mem-review --vault <absolute-path> <proposal-id>`, which needs a
   real terminal and a byte-for-byte typed `apply <id>` or `reject <id>`. The

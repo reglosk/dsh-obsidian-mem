@@ -1253,7 +1253,7 @@ test('a registry mapping the pointer id to a missing directory stops resolution'
 })
 
 test(
-  'a linked 项目 directory is refused instead of binding outside the vault',
+  'a linked project directory is refused instead of binding outside the vault',
   { skip: skipWithoutDirectorySymlink() },
   async (t) => {
     const { root, vault, repo } = await fixture(t)

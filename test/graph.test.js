@@ -88,7 +88,7 @@ for (const backend of ['scan', 'sqlite']) {
 
   test(`${backend} graph projects every node and edge when no limit is given`, async (t) => {
     // The panel asks without a limit, because a capped projection is the reported
-    // defect ("节点一多就开始选择性展示"): a hidden node hides the edges that reach it
+    // defect ("once there are many nodes, it starts showing only a selection"): a hidden node hides the edges that reach it
     // and makes the picture disagree with the vault. The fixture holds 25 isolated
     // notes plus the hub and the three linked ones, so this also pins that the
     // unconnected tail is projected rather than sorted away.

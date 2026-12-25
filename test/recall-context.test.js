@@ -143,7 +143,7 @@ test('the previous delivery alone is insufficient to identify a referent', async
   }
   const updated = await (await start())(q, [revised])
   assert.match(updated.text, /use CSV/)
-  assert.match(updated.text, /待复查/)
+  assert.match(updated.text, /Review due/)
   assert.doesNotMatch(updated.text, /JSONL/)
 })
 test('unverified leads and high scores caused by history do not authorize a follow-up excerpt', async () => {
@@ -182,7 +182,7 @@ test('three same-title alternatives cannot crowd out a second requested subject'
     search: async () => [...variants, other],
   })
   assert.match(r.text, /tier 4/)
-  assert.match(r.text, /同名异文/)
+  assert.match(r.text, /Same title, different text/)
   assert.doesNotMatch(r.text, /JSONL/)
   assert.equal(r.injected, 3)
   assert.ok(r.chars <= 900)

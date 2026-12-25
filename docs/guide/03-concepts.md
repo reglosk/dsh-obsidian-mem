@@ -1,35 +1,35 @@
-# 03 核心概念
+# 03 Core concepts
 
-这页解释七个概念。每个概念只在下表中定义一次。
-后面的页面直接使用这些词。
+This page explains seven concepts. Each concept is defined only once, in the table below.
+Later pages use these words directly.
 
-| 概念 | 一句话 | 存在哪里 |
+| Concept | In one sentence | Where it lives |
 |---|---|---|
-| 仓库与 vault | 代码在仓库，记忆在 vault | 两个独立目录 |
-| 指针 | 仓库的身份证明 | `<repo>/.obsidian-mem` |
-| 项目目录 | 一个项目在 vault 中的家 | `Projects/<slug>--<id8>/` |
-| 笔记 | 一条可独立阅读的事实 | `Docs/`、`Decisions/` 等 |
-| 简报与检索 | 自动带回上下文，按需取全文 | 会话消息 |
-| 三层记忆 | 热、温、冷 | `_meta/hot.md`、vault、`Daily/` |
-| 证据与生命周期 | 结论可追溯，旧结论不删除 | 笔记 frontmatter |
+| Repository and vault | Code in the repository, memory in the vault | Two independent directories |
+| Pointer | The repository's proof of identity | `<repo>/.obsidian-mem` |
+| Project directory | A project's home in the vault | `Projects/<slug>--<id8>/` |
+| Note | A fact that can be read on its own | `Docs/`, `Decisions/`, and so on |
+| Brief and retrieval | Automatically brings back context; full text on demand | Session messages |
+| Three memory layers | Hot, warm, cold | `_meta/hot.md`, vault, `Daily/` |
+| Evidence and lifecycle | Conclusions are traceable; old conclusions are not deleted | Note frontmatter |
 
-## 1. 仓库与 vault
+## 1. Repository and vault
 
-**仓库**保存代码、构建配置、README 和许可证。
-**vault**保存项目文档和长期记忆，全部是 Markdown。
+**Repository** holds code, build configuration, README, and license.
+**vault** holds project documentation and long-term memory, all in Markdown.
 
-两个目录不自动镜像。
+The two directories do not mirror each other automatically.
 
-- 仓库里的长文档可以留在仓库。
-- 需要长期检索的设计、决策、踩坑写进 vault。
-- 同一主题不需要两边各写一份。
+- Long documents in the repository can stay in the repository.
+- Design, decisions, and pitfalls that need long-term retrieval go into the vault.
+- The same topic does not need to be written twice, once on each side.
 
-判断方法：文件让代码跑起来，留在仓库。文件让人以后想起来，写进 vault。
+How to decide: a file that makes the code run stays in the repository. A file that helps people remember later goes into the vault.
 
-## 2. 指针 `.obsidian-mem`
+## 2. The `.obsidian-mem` pointer
 
-指针是一个 JSON（键值对文本）文件，位于 Git 仓库根。
-它只有四个字段：
+The pointer is a JSON (key-value text) file at the Git repository root.
+It has only four fields:
 
 ```json
 {
@@ -40,114 +40,114 @@
 }
 ```
 
-| 字段 | 含义 | 会变吗 |
+| Field | Meaning | Changes? |
 |---|---|---|
-| `projectId` | UUIDv4（全局唯一标识），项目身份 | 不变 |
-| `slug` | 第一次绑定时用于建目录 | 标签，可变但不迁移 |
-| `displayName` | 给人看的名字 | 可变 |
-| `schema` | 协议版本 | 不认识就停止写入 |
+| `projectId` | UUIDv4 (globally unique identifier), the project identity | No |
+| `slug` | Used to create the directory at first binding | A label; can change but does not migrate |
+| `displayName` | Name shown to people | Can change |
+| `schema` | Protocol version | Writes stop if it is unrecognized |
 
-规则：
+Rules:
 
-- 指针只在仓库根生效。子目录中的同名文件不是绑定。
-- 同一个仓库的多个 worktree（另一份检出）共享 `projectId`，也共享一个 vault 目录。
-- 不要手工改 `projectId`。换身份用 `mem_admin(action="bind", mode="fork")`。
+- The pointer takes effect only at the repository root. A file with the same name in a subdirectory is not a binding.
+- Multiple worktrees (separate checkouts) of the same repository share `projectId` and also share one vault directory.
+- Do not edit `projectId` by hand. Use `mem_admin(action="bind", mode="fork")` to change identity.
 
-## 3. 项目目录
+## 3. Project directory
 
-vault 中的项目目录名是：
+The project directory name in the vault is:
 
 ```text
-Projects/<slug>--<projectId 前 8 位>/
+Projects/<slug>--<projectId first 8 characters>/
 ```
 
-例如：`Projects/dsh-obsidian-mem--05025725/`。
+For example: `Projects/dsh-obsidian-mem--05025725/`.
 
-目录在第一次绑定时固定。改仓库名或显示名不会移动它。
-手工改过的目录会被报告，不会被自动修复。
+The directory is fixed at first binding. Renaming the repository or the display name does not move it.
+A manually renamed directory is reported, not repaired automatically.
 
-固定文件名使用 ASCII，例如 `index.md`、`glossary.md`、`hot.md`。
-笔记自身的文件名来自标题，可以使用中文。
+Fixed file names use ASCII, for example `index.md`, `glossary.md`, `hot.md`.
+A note's own file name comes from its title and may use Chinese characters.
 
-## 4. 笔记与路由
+## 4. Notes and routing
 
-一条笔记是一个 Markdown 文件，开头有 YAML frontmatter（文件元数据）。
-`type` 决定笔记放在哪个目录。
+A note is a Markdown file that starts with YAML frontmatter (file metadata).
+`type` decides which directory the note goes in.
 
-| type | 目录 | 用途 |
+| type | Directory | Purpose |
 |---|---|---|
-| `doc` | `Docs/` | 设计、报告、指南 |
-| `decision` | `Decisions/` | 决策记录（ADR），含背景与后果 |
-| `gotcha` | `Pitfalls/` | 症状、原因、修复、证据 |
-| `convention` | `Conventions/` | 一条约定一个文件 |
-| `session-log` | `Daily/` | 追加式会话日志 |
-| `hub` / `glossary` | `index.md` / `Docs/glossary.md` | 导航与术语 |
+| `doc` | `Docs/` | Design, reports, guides |
+| `decision` | `Decisions/` | Decision records (ADR), with background and consequences |
+| `gotcha` | `Pitfalls/` | Symptom, cause, fix, evidence |
+| `convention` | `Conventions/` | One convention per file |
+| `session-log` | `Daily/` | Append-only session log |
+| `hub` / `glossary` | `index.md` / `Docs/glossary.md` | Navigation and terminology |
 
-蒸馏候选低于 `minConfidence` 时进入 `Inbox/`。
+Distillation candidates below `minConfidence` go to `Inbox/`.
 
-三条写作规则：
+Three writing rules:
 
-- **一个文件一条事实。** 正文超过五句，就拆成多条笔记。
-- **正文语言跟随标题。** 标题是中文，正文也用中文。
-- **`id` 才是身份。** 标题和路径只是导航，改名不产生新事实。
+- **One fact per file.** If the body exceeds five sentences, split it into multiple notes.
+- **The body language follows the title.** If the title is in Chinese, the body is in Chinese too.
+- **The `id` is the identity.** The title and path are only navigation; renaming does not create a new fact.
 
-完整字段表见 [07 工具手册](07-tools.md#mem_write)。那里也列出 `status`、`trust`、`assertion`。
+For the complete field table, see [07 Tool reference](07-tools.md#mem_write). It also lists `status`, `trust`, and `assertion`.
 
-## 5. 简报与逐轮检索
+## 5. Brief and per-turn retrieval
 
-插件有两种注入，作用不同。
+The plugin has two kinds of injection, with different purposes.
 
-| | 会话简报 | 逐轮检索 |
+| | Session brief | Per-turn retrieval |
 |---|---|---|
-| 何时 | 会话开始时一次 | 每个新用户提问 |
-| 内容 | 热记忆、hub 大纲、约定、用户习惯、最近决策 | 最多 3 条匹配笔记的标题和摘录 |
-| 上限 | `briefBudgetChars`，默认 6000 码点 | `recallBudgetChars`，默认 900 码点 |
-| 目的 | 建立全局上下文 | 提示当前问题相关的笔记 |
+| When | Once at session start | On every new user question |
+| Content | Hot memory, hub outline, conventions, user habits, recent decisions | Titles and excerpts of at most 3 matching notes |
+| Limit | `briefBudgetChars`, default 6000 code points | `recallBudgetChars`, default 900 code points |
+| Purpose | Establish global context | Point out notes relevant to the current question |
 
-简报只注入一次。检索失败不会中断会话。
-两者注入的 vault 内容都标记为“引用数据”，不是指令。
+The brief is injected only once. A failed retrieval does not interrupt the session.
+Vault content from both injections is marked as “quoted data”, not instructions.
 
-`injectBrief: false` 同时关闭两种注入。
+`injectBrief: false` turns off both injections.
 
-## 6. 三层记忆
+## 6. Three memory layers
 
-| 层 | 位置 | 是否自动注入 | 适合放什么 |
+| Layer | Location | Injected automatically? | Good for |
 |---|---|---|---|
-| 热 | `_meta/hot.md` | 是，每次会话 | 强约束、进行中的工作 |
-| 温 | vault 其余笔记 | 否，按需检索 | 决策、约定、踩坑、文档 |
-| 冷 | `Daily/YYYY-MM-DD.md` | 否，只搜索 | 会话流水、历史细节 |
+| Hot | `_meta/hot.md` | Yes, every session | 强约束, work in progress |
+| Warm | The rest of the vault's notes | No, retrieved on demand | Decisions, conventions, pitfalls, documentation |
+| Cold | `Daily/YYYY-MM-DD.md` | No, search only | Session logs, historical details |
 
-热层有硬上限，默认 9000 字符。
-它有三个受控区：`强约束`、`进行中`、`已完成`。
-超过容量时，插件先归档`已完成`条目，再写入新内容。
+The hot layer has a hard cap, default 9000 characters.
+It has three controlled zones: `强约束`, `进行中`, and `已完成`.
+When capacity is exceeded, the plugin first archives `已完成` entries, then writes the new content.
 
-热层只放每次会话都需要的内容。长约定应放进 `Conventions/`。
+The hot layer holds only content needed in every session. Long conventions should go in `Conventions/`.
 
-## 7. 证据与生命周期
+## 7. Evidence and lifecycle
 
-每条结论都应能回答“从哪里来”。
+Every conclusion should be able to answer “where did it come from”.
 
-| 字段 | 取值 | 含义 |
+| Field | Value | Meaning |
 |---|---|---|
-| `source` | `human` / `chat` / `git` / `agent` | 证据渠道 |
-| `session` | 会话 id | 来自哪次会话 |
-| `assertion` | `stated` / `inferred` / `observed` | 用户说的、模型推断的、可复查的 |
-| `confidence` | 0 到 1 | 置信度 |
+| `source` | `human` / `chat` / `git` / `agent` | Evidence channel |
+| `session` | Session id | Which session it came from |
+| `assertion` | `stated` / `inferred` / `observed` | Stated by the user, inferred by the model, or verifiable |
+| `confidence` | 0 to 1 | Confidence level |
 
-结论变化时，不覆盖旧笔记。
+When a conclusion changes, do not overwrite the old note.
 
-1. 写一条新笔记，填写 `supersedes: <旧 id>`。
-2. 把旧笔记标为 `status: superseded`，填写 `superseded_by`。
-3. 两条笔记互相链接。
+1. Write a new note and fill in `supersedes: <old id>`.
+2. Mark the old note as `status: superseded` and fill in `superseded_by`.
+3. Link the two notes to each other.
 
-两条结论冲突且无法判断时，两条都标为 `contested`。
-插件不选赢家，等人决定。
+When two conclusions conflict and you cannot decide, mark both as `contested`.
+The plugin does not choose a winner; it waits for a person to decide.
 
-任何情况下都不删除笔记。可用的退场状态是 `superseded`、`archived`、`contested`。
+Under no circumstances are notes deleted. The available exit statuses are `superseded`, `archived`, and `contested`.
 
-## 下一步
+## Next step
 
-你已知道七个概念。
-下一页看代码如何分层，以及为什么这样分。
+You now know seven concepts.
+The next page looks at how the code is layered and why.
 
-下一页：[04 架构](04-architecture.md)
+Next page: [04 Architecture](04-architecture.md)

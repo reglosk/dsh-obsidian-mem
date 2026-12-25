@@ -1,72 +1,72 @@
-# 01 项目是什么
+# 01 What is this project
 
-## 一句话
+## In one sentence
 
-`dsh-obsidian-mem` 是 DeepSeek Harness（一个 agent 宿主）的插件。
-它把项目文档和长期记忆写成纯 Markdown（纯文本格式），存进一个 Obsidian vault。
+`dsh-obsidian-mem` is a plugin for DeepSeek Harness (an agent host).
+It writes project documentation and long-term memory as plain Markdown (a plain-text format) and stores them in an Obsidian vault.
 
-## 它解决三个问题
+## The three problems it solves
 
-1. **会话很短，项目很长。** 会话结束后，决定和踩坑容易丢失。
-2. **知识散落。** 决策在聊天里，约定在人脑里，文档在另一个目录里。
-3. **记忆被工具锁住。** 换一个 agent 工具，历史记忆常常读不到。
+1. **Sessions are short; projects are long.** When a session ends, decisions and pitfalls are easily lost.
+2. **Knowledge is scattered.** Decisions live in chat, conventions live in people's heads, and documentation lives in another directory.
+3. **Memory is locked into tools.** Switching agent tools often leaves history unreadable.
 
-这个插件用三个做法回应：
+The plugin responds with three practices:
 
-- 一个仓库对应一个稳定 `projectId`，身份不随目录名变化。
-- 记忆写成普通文件，任何编辑器都能读。
-- 每次会话自动带回一页简报，需要时再检索全文。
+- One repository maps to one stable `projectId`; the identity does not change with the directory name.
+- Memory is written as ordinary files that any editor can read.
+- Each session automatically brings back a one-page brief, and retrieves the full text when needed.
 
-## 三个对象
+## Three objects
 
-记住三个对象，就记住了项目的主干。
+Remember these three objects and you have the project's backbone.
 
-| 对象 | 位置 | 作用 |
+| Object | Location | Role |
 |---|---|---|
-| 指针 `.obsidian-mem` | 代码仓库根 | 证明“这个仓库是哪个项目” |
-| vault | 本地目录，例如 `~/Documents/dsh-memory` | 保存全部 Markdown 笔记 |
-| 插件 | DSH 进程内 | 读写 vault，注入简报，整理记忆 |
+| Pointer `.obsidian-mem` | Repository root | Proves “which project this repository is” |
+| vault | A local directory, for example `~/Documents/dsh-memory` | Stores all Markdown notes |
+| Plugin | Inside the DSH process | Reads and writes the vault, injects the brief, curates memory |
 
-![图 1：仓库、插件与 vault 的关系](figures/fig-overview.svg)
+![Figure 1: how the repository, plugin, and vault relate](figures/fig-overview.svg)
 
-图 1：仓库、插件与 vault。箭头表示数据流，不表示进程调用顺序。
+Figure 1: the repository, plugin, and vault. Arrows show data flow, not the order of process calls.
 
-图 1 的读法：
+How to read Figure 1:
 
-- 仓库里的 `.obsidian-mem` 提供 `projectId`。
-- 插件用 `projectId` 找到 vault 中的项目目录。
-- 插件写入 Markdown。Obsidian 只读取这些文件。
-- Codex 适配器（另一个 agent 宿主，见 [11](11-codex.md)）走另一条入口，但复用同一套 `lib/`。
+- The `.obsidian-mem` pointer in the repository provides the `projectId`.
+- The plugin uses `projectId` to find the project directory in the vault.
+- The plugin writes Markdown. Obsidian only reads those files.
+- The Codex adapter (another agent host, see [11](11-codex.md)) takes a different entry point but reuses the same `lib/`.
 
-## 它不做什么
+## What it does not do
 
-| 它不是 | 原因 |
+| It is not | Reason |
 |---|---|
-| Obsidian 插件 | Obsidian 不加载它。它只写 Obsidian 能打开的目录。 |
-| 笔记应用 | 没有编辑界面。阅读靠 Obsidian 或任意编辑器。 |
-| 向量数据库 | 搜索使用 SQLite FTS5（全文搜索），不做语义向量检索。 |
-| 备份工具 | 快照只用于失败恢复，不替代备份。 |
-| 多人协作系统 | 威胁模型是单用户、本地磁盘。 |
-| 同步工具 | vault 必须在本地磁盘。已知云托管目录会被拒绝。 |
+| An Obsidian plugin | Obsidian does not load it. It only writes to directories Obsidian can open. |
+| A note app | No editing interface. Reading relies on Obsidian or any editor. |
+| A vector database | Search uses SQLite FTS5 (full-text search), not semantic vector retrieval. |
+| A backup tool | Snapshots are only for failure recovery and do not replace backups. |
+| A multi-user collaboration system | The threat model is a single user on a local disk. |
+| A sync tool | The vault must be on a local disk. Known cloud-hosted directories are rejected. |
 
-## 什么时候适合
+## When it fits
 
-| 适合 | 不适合 |
+| Good fit | Poor fit |
 |---|---|
-| 长期维护的代码仓库 | 多人同时写同一个 vault |
-| 一人或小团队 | 必须使用云端同步目录 |
-| 愿意记录决策和踩坑 | 要求全自动、不需要人工审查 |
-| vault 放在本地磁盘 | 需要跨机器实时共享记忆 |
+| Long-lived code repositories | Several people writing to the same vault at the same time |
+| One person or a small team | Must use a cloud-synced directory |
+| Willing to record decisions and pitfalls | Require full automation with no human review |
+| Vault on a local disk | Need real-time memory sharing across machines |
 
-## 三条边界
+## Three boundaries
 
-- **项目还年轻。** 当前版本是 0.2.0。真实边界写在 [README 的诚实边界](../../README.zh.md#honest-limits)。
-- **写入很保守。** 插件宁可拒绝，也不猜用户意图。拒绝会带错误码。
-- **蒸馏会调用模型。** 开启自动蒸馏后，已完成回合的文本会发给你配置的模型路由。
+- **The project is young.** The current version is 0.2.0. The real boundaries are written in [the README's honest limits](../../README.zh.md#honest-limits).
+- **Writes are conservative.** The plugin would rather refuse than guess the user's intent. A refusal comes with an error code.
+- **Distillation calls a model.** With automatic distillation enabled, the text of completed turns is sent to the model route you configured.
 
-## 下一步
+## Next step
 
-你已知道项目做什么。
-下一页安装插件，并写出第一条记忆。
+You now know what the project does.
+The next page installs the plugin and writes your first memory.
 
-下一页：[02 快速开始](02-quickstart.md)
+Next page: [02 Quickstart](02-quickstart.md)

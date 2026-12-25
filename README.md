@@ -98,7 +98,7 @@ Every write path (six tools, automatic distillation, curation proposals) shares 
 3. publish new files with exclusive `link()`, replace old files with a same-directory rename; copy old bytes into `_meta/.history/<txId>/` before modifying;
 4. a receipt records txId, session/seq, actions, paths, before/after hashes; replaying the same txId is idempotent.
 
-Boundaries: human files (`trust: owner`, no plugin ownership record, or edited since the last write) are **never rewritten** — suggestions only go to `收件箱/`; rollback is allowed only while the current hash equals what this transaction wrote; after a crash, unfinished transactions are recovered before any new work. A SIGKILL probe produced exactly one receipt after restart, no duplicate note id, and zero vault changes in dry-run; residual boundaries (one-shot lifecycle window, "job still pending after process exit") live in CHANGELOG rather than in a README claim of completion.
+Boundaries: human files (`trust: owner`, no plugin ownership record, or edited since the last write) are **never rewritten** — suggestions only go to `Inbox/`; rollback is allowed only while the current hash equals what this transaction wrote; after a crash, unfinished transactions are recovered before any new work. A SIGKILL probe produced exactly one receipt after restart, no duplicate note id, and zero vault changes in dry-run; residual boundaries (one-shot lifecycle window, "job still pending after process exit") live in CHANGELOG rather than in a README claim of completion.
 
 ### 6. Engineering gates: make "not done" impossible to write as "done"
 
@@ -249,7 +249,7 @@ sequenceDiagram
 |---|---|
 | The vault is the only authority; the index is rebuildable | The plugin or the index can disappear without damaging memory |
 | Every vault write goes through the transaction engine | Crash recovery, concurrency detection, no overwriting human edits |
-| Zero modification of human files | The plugin only writes its own machine-owned domains; suggestions go to `收件箱/` |
+| Zero modification of human files | The plugin only writes its own machine-owned domains; suggestions go to `Inbox/` |
 | Only machine-owned domains (decisions/conventions/pitfalls/task state/docs), never "insights about the user" | `_meta/user.md` belongs to the user; external material is linked, never summarized into memory |
 | Injection is budgeted, source-tagged **quoted data** | Vault content must not become instructions; over-budget content is paged, not truncated |
 | `turn/end` persists before any model call; the receipt is written before the job is deleted | At-least-once delivery; a restart never re-calls the model for the same work |
@@ -352,7 +352,7 @@ The DSH plugin detail page's configuration section edits every field (Basic / Ca
 | `injectBrief` / `bindHint` | `true` | brief injection; the one-time unbound-session hint (`bindHint`) |
 | `briefBudgetChars` / `recallBudgetChars` | `6000` / `900` | two independent budgets; per-turn recall does not consume the brief |
 | `briefConventionMode` | `summary` | `summary` gives an addressable preview; `flat` lists every name (more expensive) |
-| `hotCapacityChars` / `hotArchiveRatio` | `9000` / `0.67` | hot-layer storage cap; over-capacity folds `已完成` items into pointer lines |
+| `hotCapacityChars` / `hotArchiveRatio` | `9000` / `0.67` | hot-layer storage cap; over-capacity folds `已完成` (completed) items into pointer lines |
 | `autoCapture` / `autoCurate` / `autoReview` | `true` | `autoCurate` only controls automatic curation triggers; the panel and CLI keep working |
 | `captureIdleMs` | `90000` | consecutive turns within the idle window merge into one distill job |
 | `retrievalEngine` | `hybrid` | `lexical` / `sparse` / `hybrid`; with no provider configured, hybrid falls back to lexical and records why |
@@ -429,7 +429,7 @@ npm run prepack         # read-only: suite + package contract, never builds, nev
 - `npm run types` is a **per-file ratchet**: only files listed in `tsconfig.json` and marked `// @ts-check` are checked, and `test/repo-hygiene.test.js` keeps the two lists equal.
 - Architecture rules live in `test/architecture.test.js`: real import graph, L0–L12 layers, downward-only, no cycles, no same-layer imports, and line budgets (measured + 30, rounded up to 50).
 - Releases are not `npm publish`: a release is a git tag plus a GitHub Release. `release.yml` runs `npm run check`, asks the remote whether this version already has a tag, and if not bootstraps: tags the commit, publishes the Release with `dsh-obsidian-mem-<version>.tgz`, and moves the marketplace entry. If the tag exists, a lib/ change without a real Unreleased entry is refused, the patch is bumped and the changelog section is moved. Since 1.0.0, the six tool names/parameters, the vault protocol and the config keys are SemVer compatibility promises.
-- The README pair is bilingual: `README.md` and `README.zh.md` change in the same commit, then `git hash-object README.md README.zh.md` is written back into `README.i18n.yaml`.
+- The README pair (`README.md` and `README.zh.md`) changes in the same commit; both files are English, and `git hash-object README.md README.zh.md` is written back into `README.i18n.yaml`.
 
 ---
 

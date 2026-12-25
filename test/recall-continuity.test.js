@@ -134,7 +134,7 @@ test('a new conflict in the active subject offers navigation only', async (t) =>
   await change('one-b', 'Quartz invoices', 'use December instead')
   await refresh()
   const answer = await ask(next)
-  assert.match(answer, /同名异文/)
+  assert.match(answer, /Same title, different text/)
   assert.doesNotMatch(answer, /December|April/)
 })
 
@@ -229,7 +229,7 @@ test('a focused candidate cannot evict the last conflicting alternative to a nam
     search: (args) =>
       searchNotes(index, { ...args, engine: 'lexical', hybridContext: args.context }),
   })
-  assert.match(r.text, /同名异文/)
+  assert.match(r.text, /Same title, different text/)
   assert.doesNotMatch(r.text, /PNG|JPG|Quartz/)
 })
 
@@ -315,7 +315,7 @@ test('same-project conflicting copies in separate folders are still disputed', a
     signals: { verifiedSource: true, evidence: { digest: name } },
   }))
   const r = await promptRecall({ prompt: start, search: async () => results })
-  assert.match(r.text, /同名异文/)
+  assert.match(r.text, /Same title, different text/)
   assert.doesNotMatch(r.text, /claim/)
 })
 test('a fragment identifies one parked title or stays silent if two titles match', async (t) => {
@@ -427,7 +427,7 @@ test('recap updates both sources atomically and a joint objection holds both', a
   await d.ask('Please check Harbor photos')
   await d.change('one', 'Quartz invoices', 'Use May for filing.')
   const pair = await d.ask('Compare the last two notes.')
-  assert.match(pair, /正文有变更/)
+  assert.match(pair, /Body changed/)
   assert.match(pair, /May/)
   assert.match(pair, /eleven/)
   assert.doesNotMatch(pair, /April/)

@@ -177,7 +177,7 @@ test('rendering is pure and refuses a note over the code-point ceiling', () => {
     created: '2026-10-27',
     now: new Date('2026-10-27T12:00:00Z'),
   })
-  assert.match(text, /项目摘要/u)
+  assert.match(text, /Project digest/u)
 
   const huge = {
     ...digest,

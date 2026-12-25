@@ -1,5 +1,5 @@
-# Bilingual-pair consistency record for this repository: the git blob hash of each
-# side of the README pair as of the last confirmed-consistent state. Both languages
+# README-pair consistency record for this repository: the git blob hash of each
+# side of the README pair as of the last confirmed-consistent state. Both files
 # carry equal authority; after editing either side, bring the other along in the same
 # change and re-record both hashes with:
 #
@@ -13,8 +13,8 @@
 # has no documentation site: no `description`/`kind` frontmatter on either README (it
 # is docs-site metadata, and GitHub renders it as a table), and explicit
 # `<a id="…">` anchors only on the headings a link targets rather than on all of them.
-# Both anchors that exist are spelled with the English slug, so one anchor resolves
-# from either language.
+# Both files are English now; the historical README.zh.md name is retained for path
+# compatibility, and its legacy link anchors are preserved in README.zh.md.
 
-README.md: f2769251df9c49dd37253cee0768a01f984ee272
-README.zh.md: 7cb1d8364eed13aed13daa68ebb8b88082fc8274
+README.md: 8cc18c2a27a9cdcd29d3e3c04cb6ef9c4a1f0b6b
+README.zh.md: b3d4c075ea82a51ad43d5dc738d403566de8c487

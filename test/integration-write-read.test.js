@@ -571,7 +571,7 @@ test('mem_log appends exactly one idempotent day-log block', async (t) => {
   const logPath = at(f.vault, `${f.binding.relativeDir}/Daily/${today()}.md`)
   const text = await readFile(logPath, 'utf8')
   assert.equal(text.split('本轮修好了索引刷新。').length - 1, 1, 'the block is written once')
-  assert.match(text, /## 20260923-120000-abcd · 会话/)
+  assert.match(text, /## 20260923-120000-abcd · Session/)
 })
 
 test('mem_log section=hot writes the controlled 进行中 zone, not a day log', async (t) => {
@@ -790,7 +790,7 @@ test('mem_admin(lint) stays read-only by default and reports real vault facts', 
   assert.equal(written.result.report.status, 'written')
   const text = await readFile(at(f.vault, written.result.report.path), 'utf8')
   assert.match(text, /<!-- obsidian-mem:generated begin sha256:[0-9a-f]{64} -->/)
-  assert.match(text, /永久安全排除/)
+  assert.match(text, /Permanent safety exclusions/)
 })
 
 test('mem_admin(lint, report=true) writes only the report; pruning is its own request', async (t) => {
@@ -861,7 +861,7 @@ test('mem_admin(promote) creates a Methods note and leaves the source untouched'
   assert.equal(promoted.result.source, source.path)
   assert.match(promoted.result.path, /^Methods\//)
   const method = await readFile(at(f.vault, promoted.result.path), 'utf8')
-  assert.ok(method.includes('来源：'))
+  assert.ok(method.includes('Source:'))
   assert.deepEqual(await readFile(at(f.vault, source.path)), before)
 
   // A source outside the vault is refused by the vault jail, not by a guess.

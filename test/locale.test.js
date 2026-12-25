@@ -9,9 +9,9 @@ import {
   resolveLocale,
 } from '../lib/locale.js'
 
-test('the supported locales are exactly Chinese and English, with Chinese as the source', () => {
+test('the supported locales are Chinese and English, with English as the fallback', () => {
   assert.deepEqual([...SUPPORTED_LOCALES], ['zh', 'en'])
-  assert.equal(DEFAULT_LOCALE, 'zh')
+  assert.equal(DEFAULT_LOCALE, 'en')
 })
 
 test('a language tag reduces to its primary subtag and an unsupported one is refused', () => {
@@ -41,7 +41,7 @@ test('Accept-Language picks the highest quality supported locale, ties keeping h
   assert.equal(localeFromAcceptLanguage('zh;q=oops,en;q=0.5'), 'en')
   // No supported locale at all is a null answer, not a default.
   assert.equal(localeFromAcceptLanguage('fr-FR,fr;q=0.9'), null)
-  // A wildcard is not a language tag; it is skipped, not mapped to English.
+  // A wildcard is not a language tag; it is skipped rather than treated as a preference.
   assert.equal(localeFromAcceptLanguage('*'), null)
   assert.equal(localeFromAcceptLanguage('*, en;q=0.5'), 'en')
   assert.equal(localeFromAcceptLanguage('*, zh;q=0'), null)
@@ -58,13 +58,13 @@ test('an explicit locale wins over the header, and a header over the default', (
   assert.equal(resolveLocale({ value: '', acceptLanguage: 'en' }), 'en')
   // A supported header is honoured.
   assert.equal(resolveLocale({ acceptLanguage: 'en-US' }), 'en')
-  // A header this build cannot answer gets English; no header gets the source.
+  // A header this build cannot answer gets English; no header gets English too.
   assert.equal(resolveLocale({ acceptLanguage: 'fr-FR' }), 'en')
   assert.equal(resolveLocale({}), DEFAULT_LOCALE)
   assert.equal(resolveLocale(), DEFAULT_LOCALE)
   assert.equal(resolveLocale({ acceptLanguage: '   ' }), DEFAULT_LOCALE)
   // A wildcard expresses no preference — Node's fetch sends '*' by default — so
-  // it behaves like a missing header instead of flipping the caller to English.
+  // it behaves like a missing header rather than an explicit request for English.
   assert.equal(resolveLocale({ acceptLanguage: '*' }), DEFAULT_LOCALE)
   assert.equal(resolveLocale({ acceptLanguage: '*, *;q=0.8' }), DEFAULT_LOCALE)
   assert.equal(resolveLocale({ acceptLanguage: '*, en;q=0.5' }), 'en')

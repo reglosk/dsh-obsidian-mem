@@ -104,7 +104,7 @@ test('mem_search reports how the index truncated its candidate window', async (t
   const agent = { session: { header: { id: 'sess-envelope', cwd: world.repo } } }
 
   // 31 matching notes, limit 1: the window (24) closes before the source is
-  // exhausted, so a single returned hit is a cut-短 result, not the whole answer.
+  // exhausted, so a single returned hit is a truncated result, not the whole answer.
   const result = await call(ctx, 'mem_search', { query: '调度器', limit: 1 }, { agent })
   assert.equal(result.isError, false, result.error?.message)
   assert.equal(result.value.hits.length, 1)

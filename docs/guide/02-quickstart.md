@@ -1,36 +1,36 @@
-# 02 快速开始
+# 02 Quickstart
 
-这页带你完成四件事：安装、重启、写第一条记忆、验证结果。
-全程约 20 分钟。
+This page takes you through four things: install, restart, write your first memory, and verify the result.
+The whole process takes about 20 minutes.
 
-## 前置条件
+## Prerequisites
 
-| 条件 | 要求 | 检查命令 |
+| Condition | Requirement | Check command |
 |---|---|---|
 | Node | `>= 22.22.2` | `node -v` |
-| DSH | `0.1.5-rc.2` 或 `0.1.7-rc.2` 实测通过 | `dsh --version` |
-| Git（版本控制工具） | 隐式绑定需要一个 Git 仓库 | `git --version` |
-| Obsidian | 可选，只用于阅读 | 无 |
-| vault 目录 | 本地磁盘，例如 `~/Documents/dsh-memory` | `echo $HOME` |
+| DSH | `0.1.5-rc.2` or `0.1.7-rc.2`, measured as passing | `dsh --version` |
+| Git (version control tool) | Implicit binding requires a Git repository | `git --version` |
+| Obsidian | Optional, only for reading | None |
+| vault directory | Local disk, for example `~/Documents/dsh-memory` | `echo $HOME` |
 
-Node 的下限来自实测。`node:sqlite` 需要 FTS5，22.22.2 是已验证可用的最低版本。
-原因见 [README 环境要求](../../README.zh.md#requirements)。
+The Node minimum comes from measurement. `node:sqlite` requires FTS5, and 22.22.2 is the lowest version that has been measured as usable.
+For the reasoning, see [README requirements](../../README.zh.md#requirements).
 
-## 步骤 1：创建 vault 目录
+## Step 1: Create the vault directory
 
-不要指向你已有的个人 vault。
-插件会往 vault 根写项目目录和 `_meta/`。专用目录能避免两者相遇。
+Do not point it at an existing personal vault.
+The plugin writes project directories and `_meta/` to the vault root. A dedicated directory prevents the two from colliding.
 
 ```sh
 vault="$HOME/Documents/dsh-memory"
 mkdir -p "$vault"
 ```
 
-如果换了路径，把插件配置的 `vaultPath` 指向它。
+If you use a different path, point the plugin's `vaultPath` at it.
 
-## 步骤 2：在一次性 profile（DSH 配置档）中试装
+## Step 2: Trial-install in a throwaway profile (DSH profile)
 
-这一步不碰你真实的 `~/.dsh`。
+This step does not touch your real `~/.dsh`.
 
 ```sh
 export DSH_HOME="$(mktemp -d)"
@@ -39,7 +39,7 @@ dsh --profile memcheck --dump-config | grep -n obsidian-mem
 unset DSH_HOME
 ```
 
-最后一条命令应输出三行，其中包含：
+The last command should output three lines, including:
 
 ```text
 # == dsh-obsidian-mem
@@ -47,104 +47,104 @@ unset DSH_HOME
   name: dsh-obsidian-mem
 ```
 
-看不到 `obsidian-mem` 就停在这里。先查安装错误，不要继续。
+If you do not see `obsidian-mem`, stop here. Check the installation error first; do not continue.
 
-## 步骤 3：装进日常 profile
+## Step 3: Install into your everyday profile
 
-把 `web` 换成你平时使用的 profile 名。
+Replace `web` with the name of the profile you normally use.
 
 ```sh
 dsh plugin --profile web add github:bonerush/dsh-obsidian-mem
 dsh --profile web --dump-config | grep -n obsidian-mem
 ```
 
-要固定版本，在包名后加 `#<commit>`。
+To pin a version, add `#<commit>` after the package name.
 
-然后重启 `dsh web`（或你的宿主启动命令），并新建一个会话。
+Then restart `dsh web` (or your host's start command) and start a new session.
 
-两个动作都不能省：
+Do not skip either action:
 
-- **重启宿主**：插件代码每个进程只加载一次。
-- **新建会话**：旧会话持有旧的插件实例。
+- **Restart the host**: plugin code loads only once per process.
+- **Start a new session**: an old session holds the old plugin instance.
 
-如果你在开发这个插件，用本地路径安装：
+If you are developing this plugin, install it from a local path:
 
 ```sh
 dsh plugin --profile web add "link:$PWD"
 ```
 
-`link:` 不复制文件，改动立即生效。
+`link:` does not copy files; changes take effect immediately.
 
-## 步骤 4：写第一条记忆
+## Step 4: Write your first memory
 
-在一个 Git 仓库中打开新会话，对 agent 说：
+Open a new session in a Git repository and tell the agent:
 
 ```text
-把「索引使用 SQLite FTS5，不使用向量库」写进项目记忆，类型 convention。
+Write "The index uses SQLite FTS5, not a vector database" into project memory, type convention.
 ```
 
-期望发生三件事：
+Expect three things to happen:
 
-1. 仓库根出现 `.obsidian-mem`。这是第一次写入触发的绑定。
-2. vault 中出现项目目录 `Projects/<slug>--<id8>/`。
-3. 目录中出现 `Conventions/` 下的 Markdown 笔记。
+1. `.obsidian-mem` appears at the repository root. This binding is triggered by the first write.
+2. The project directory `Projects/<slug>--<id8>/` appears in the vault.
+3. A Markdown note appears under `Conventions/` in that directory.
 
-如果仓库已有指针，插件不会覆盖它。已有的身份永远优先。
+If the repository already has a pointer, the plugin does not overwrite it. An existing identity always takes precedence.
 
-## 步骤 5：验证
+## Step 5: Verify
 
-| 检查项 | 怎么做 | 期望 |
+| Check | How to check | Expected |
 |---|---|---|
-| 插件行已挂载 | `dsh --profile web --dump-config \| grep obsidian-mem` | 出现 `- id: obsidian-mem` |
-| 项目已绑定 | 让 agent 调用 `mem_admin(action="projects")` | 报告当前项目与 vault 路径 |
-| 笔记已写入 | `ls "$vault/Projects/"` | 看到 `<slug>--<id8>` 目录 |
-| 搜索可用 | 让 agent 调用 `mem_search`，查询 `FTS5` | 返回刚写的笔记 |
-| 简报存在 | 让 agent 调用 `mem_brief` | 返回 `text`、`charCount` 等字段 |
+| Plugin line is mounted | `dsh --profile web --dump-config \| grep obsidian-mem` | `- id: obsidian-mem` appears |
+| Project is bound | Have the agent call `mem_admin(action="projects")` | Reports the current project and vault path |
+| Note was written | `ls "$vault/Projects/"` | An `<slug>--<id8>` directory appears |
+| Search works | Have the agent call `mem_search` with query `FTS5` | Returns the note just written |
+| Brief exists | Have the agent call `mem_brief` | Returns fields such as `text` and `charCount` |
 
-`mem_brief` 返回的就是会话开始时注入的那段文本。
-如果它返回 `status: "unbound"`，说明当前目录还没有绑定。
-下面的常见失败表给出下一步。
+What `mem_brief` returns is exactly the text injected at session start.
+If it returns `status: "unbound"`, the current directory is not bound yet.
+The common-failures table below gives the next step.
 
-## 步骤 6：用 Obsidian 阅读（可选）
+## Step 6: Read with Obsidian (optional)
 
-1. 打开 Obsidian。
-2. 选择 **Open folder as vault**。
-3. 选择 vault 目录。
+1. Open Obsidian.
+2. Select **Open folder as vault**.
+3. Select the vault directory.
 
-不需要预先创建文件。插件在第一次写入时生成骨架。
-打开 `Projects/` 下的项目目录，从 `index.md` 开始读。
-插件不写 `.obsidian/types.json`，也不改你已有的笔记。
+You do not need to create files in advance. The plugin generates the skeleton on the first write.
+Open the project directory under `Projects/` and start with `index.md`.
+The plugin does not write `.obsidian/types.json` and does not change your existing notes.
 
-## 安全起步：先看，再放开
+## A safe start: look first, then open up
 
-自动蒸馏默认开启。它会在回合结束后调用模型，并写入真实笔记。
-第一次使用时，先观察：
+Automatic distillation is on by default. It calls a model after a turn ends and writes real notes.
+On first use, start by watching:
 
 ```yaml
 distill:
   dryRun: true
 ```
 
-在插件行的 `config:` 中设置这一项。改完重启宿主。
-`dryRun: true` 只写回执，不写记忆笔记。
-观察几个回合后，把值改为 `false`，再重启。
+Set this in the `config:` of the plugin line. Restart the host after changing it.
+`dryRun: true` writes only receipts, not memory notes.
+After observing a few turns, change the value to `false` and restart again.
 
-如果你已经在 `config:` 中改过别的字段，覆盖时要一起列出。
-完整字段表见 [README 配置](../../README.zh.md#配置)。
+If you have already changed other fields in `config:`, list them together when overwriting.
+For the complete field table, see [README configuration](../../README.zh.md#配置).
 
-## 三个常见失败
+## Three common failures
 
-| 现象 | 常见原因 | 去哪查 |
+| Symptom | Common cause | Where to check |
 |---|---|---|
-| 工具列表没有 `mem_*` | 插件行未挂载，或宿主未重启 | [09 故障排查](09-troubleshooting.md) |
-| 写入被拒绝，码为 `no-git-root` | 当前目录不是 Git 仓库 | 用 `mem_admin(action="bind", mode="local")` |
-| 搜索返回 `index-not-ready` | 索引仍在首次扫描 | 等扫描结束，或运行 `mem_admin(action="index")` |
+| No `mem_*` in the tool list | The plugin line is not mounted, or the host has not been restarted | [09 Troubleshooting](09-troubleshooting.md) |
+| Write is rejected with code `no-git-root` | The current directory is not a Git repository | Use `mem_admin(action="bind", mode="local")` |
+| Search returns `index-not-ready` | The index is still in its first scan | Wait for the scan to finish, or run `mem_admin(action="index")` |
 
-完整症状表在 [09 故障排查](09-troubleshooting.md)。
+The complete symptom table is in [09 Troubleshooting](09-troubleshooting.md).
 
-## 下一步
+## Next step
 
-你已跑通第一条记忆。
-下一页解释七个核心概念，让你知道每一步为什么这样设计。
+You have now completed your first memory.
+The next page explains seven core concepts, so you know why each step is designed this way.
 
-下一页：[03 核心概念](03-concepts.md)
+Next page: [03 Core concepts](03-concepts.md)

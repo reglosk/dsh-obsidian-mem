@@ -9,7 +9,7 @@
 // brief is the view's — and that one changed byte falls it back to the source path.
 //
 // Without the assembly's own read, the first case fails on the missing
-// `记忆视图（引用数据）` heading; the second is the half that keeps the wiring honest.
+// `Memory view (quoted data)` heading; the second is the half that keeps the wiring honest.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -29,8 +29,8 @@ import { makeCurationWorld } from './curation-world.js'
 const VIEW_ONLY = '只有视图会渲染这句话'
 
 /** The view section's heading, and the source section it replaces. */
-const VIEW_HEADING = '记忆视图（引用数据）'
-const SOURCE_HEADING = '最近决策 / 踩坑（引用数据）'
+const VIEW_HEADING = 'Memory view (quoted data)'
+const SOURCE_HEADING = 'Recent decisions / pitfalls (quoted data)'
 
 /**
  * A bound world with a complete stored view, and the shipped plugin mounted on it.

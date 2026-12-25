@@ -1,4 +1,4 @@
-# Panel shell + 构成 Sankey — independent measurement record (2026-10-29)
+# Panel shell + composition Sankey — independent measurement record (2026-10-29)
 
 Verifier record for the run `2026-10-29-panel-shell-and-composition`. Every number below came
 from a command in this file; the artifacts are git-ignored scratch files under
@@ -127,7 +127,7 @@ Chrome (`control-plain.mjs`, `control-plain.json`):
 ### Tabs (ours vs the host's)
 
 The row this record measures is the repo's `.mem-tabbar > .mem-tabs > button.mem-tab`
-(概览/图谱/健康). The 记忆 × + row in the user screenshot is dsh-better-sidebar's TabBar, not
+(Overview / Graph / Health). The Memory × + row in the user screenshot is dsh-better-sidebar's TabBar, not
 this repo — measured only for context: 31px strip band, 28px tab, ~100px tab width
 (`user-analysis.json`).
 
@@ -146,7 +146,7 @@ The row stays Chrome-like in kind (bigger leaves, real 2px gaps, 44px hit area) 
 content-sized; the 180px max-width is unexercised by these three labels, so this capture cannot
 prove how a longer label truncates — covered by the CSS contract test.
 
-## 2. 概览 Sankey (both themes, 320 and 375 px)
+## 2. Overview Sankey (both themes, 320 and 375 px)
 
 Commands:
 ```
@@ -213,9 +213,9 @@ tint — was found by the same run and fixed to a 72% neutral; measured distinct
   production-model path.
 * **The real React renderer.** The shell page mounts the real components through a DOM-producing
   React stand-in, not ReactDOM: hooks and DOM are real, but reconciler-specific behaviour is not
-  exercised. The 概览 page is server-side serialization of the real view tree.
+  exercised. The Overview page is server-side serialization of the real view tree.
 * **Host integration.** The host dsh-better-sidebar wrapper (its TabBar, its layout) is not part
-  of this repo and is rendered by neither page; the 记忆 × + row is measured only from the user
+  of this repo and is rendered by neither page; the Memory × + row is measured only from the user
   screenshot.
 * **Live theme differences.** Tokens are `tokens.css` extracted from the installed DSH build;
   the live web GUI answers 401 so its asset CSS could not be fetched to compare. The first
@@ -305,7 +305,8 @@ lib/memory-panel.js `026da2eff088632b1019127b48e927ebcf4b04fe69980e9cafe433dfbf8
 test/panel-client.test.js `b7980e36…`, test/panel-ui.test.js `2c9dce51…`,
 test/architecture.test.js `cb85bdbc…` (line counts: client 1313, memory-panel 2475 — budget
 2550, measured+30 = 2505). This supersedes the width-cap statements in the FINAL fix-wave-2
-section above: the 292px cap is gone by user request ("可以再宽一点…也不能随着宽度的变化而变化").
+section above: the 292px cap is gone by user request ("it can be wider… but it also must not
+change with the width").
 
 Commands (all exit 0, on the frozen bytes):
 

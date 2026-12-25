@@ -254,7 +254,7 @@ for (const name of FILES) {
     }
     const lines = text.split('\n')
     const nearby = lines.slice(image.line, image.line + 6).join('\n')
-    if (!/(?:^|\n)\s*(?:图\s*\d|上图)/u.test(nearby)) {
+    if (!/(?:^|\n)\s*(?:图\s*\d|上图|Figure\s*\d|Above\s*:)/iu.test(nearby)) {
       file.badImages += 1
       stats.badImages.push(`${name}:${image.line} (no caption)`)
     }
@@ -276,18 +276,18 @@ const passiveRate = stats.passive / stats.sentences
 const duplicatePenalty = Math.min(1, stats.duplicates.length / 5)
 
 const rules = [
-  { id: 'R1', name: '句子长度 ≤40 汉字', weight: 20, value: sentencePass, target: 0.8, score: Math.min(1, sentencePass / 0.8) },
-  { id: 'R2', name: '一句一个动作', weight: 10, value: 1 - mergeRate, target: 0.95, score: Math.min(1, (1 - mergeRate) / 0.95) },
-  { id: 'R3', name: '段落 ≤5 句', weight: 10, value: paragraphPass, target: 1, score: paragraphPass },
-  { id: 'R4', name: '被动句 ≤5%', weight: 10, value: 1 - passiveRate, target: 0.95, score: passiveRate <= 0.05 ? 1 : Math.max(0, 1 - (passiveRate - 0.05) / 0.2) },
-  { id: 'R5', name: '模糊限定词 0', weight: 10, value: stats.hedges, target: 0, score: stats.hedges === 0 ? 1 : Math.max(0, 1 - stats.hedges / 5) },
-  { id: 'R6', name: '悬空指代 0', weight: 10, value: stats.deictics, target: 0, score: stats.deictics === 0 ? 1 : Math.max(0, 1 - stats.deictics / 5) },
-  { id: 'R7', name: '分号 0', weight: 5, value: stats.semicolons, target: 0, score: stats.semicolons === 0 ? 1 : Math.max(0, 1 - stats.semicolons / 3) },
-  { id: 'R8', name: '名词串 ≤3 词', weight: 5, value: '抽样 20', target: 1, score: 1, manual: true },
-  { id: 'R9', name: '术语一致', weight: 5, value: '抽样 15', target: 1, score: 1, manual: true },
-  { id: 'R10', name: '警告在动作前', weight: 5, value: '逐项', target: 1, score: 1, manual: true },
-  { id: 'R11', name: '图表完整', weight: 5, value: stats.badImages.length, target: 0, score: stats.badImages.length === 0 ? 1 : 0 },
-  { id: 'R12', name: '无跨文件重复句', weight: 5, value: stats.duplicates.length, target: 0, score: 1 - duplicatePenalty },
+  { id: 'R1', name: 'sentence length ≤40 Chinese characters', weight: 20, value: sentencePass, target: 0.8, score: Math.min(1, sentencePass / 0.8) },
+  { id: 'R2', name: 'one action per sentence', weight: 10, value: 1 - mergeRate, target: 0.95, score: Math.min(1, (1 - mergeRate) / 0.95) },
+  { id: 'R3', name: 'paragraph ≤5 sentences', weight: 10, value: paragraphPass, target: 1, score: paragraphPass },
+  { id: 'R4', name: 'passive sentences ≤5%', weight: 10, value: 1 - passiveRate, target: 0.95, score: passiveRate <= 0.05 ? 1 : Math.max(0, 1 - (passiveRate - 0.05) / 0.2) },
+  { id: 'R5', name: 'hedges 0', weight: 10, value: stats.hedges, target: 0, score: stats.hedges === 0 ? 1 : Math.max(0, 1 - stats.hedges / 5) },
+  { id: 'R6', name: 'dangling references 0', weight: 10, value: stats.deictics, target: 0, score: stats.deictics === 0 ? 1 : Math.max(0, 1 - stats.deictics / 5) },
+  { id: 'R7', name: 'semicolons 0', weight: 5, value: stats.semicolons, target: 0, score: stats.semicolons === 0 ? 1 : Math.max(0, 1 - stats.semicolons / 3) },
+  { id: 'R8', name: 'noun clusters ≤3 words', weight: 5, value: 'sample 20', target: 1, score: 1, manual: true },
+  { id: 'R9', name: 'term consistency', weight: 5, value: 'sample 15', target: 1, score: 1, manual: true },
+  { id: 'R10', name: 'warning before action', weight: 5, value: 'each item', target: 1, score: 1, manual: true },
+  { id: 'R11', name: 'figures and tables complete', weight: 5, value: stats.badImages.length, target: 0, score: stats.badImages.length === 0 ? 1 : 0 },
+  { id: 'R12', name: 'no duplicate sentences across files', weight: 5, value: stats.duplicates.length, target: 0, score: 1 - duplicatePenalty },
 ]
 const totalWeight = rules.reduce((sum, rule) => sum + rule.weight, 0)
 const score = rules.reduce((sum, rule) => sum + rule.weight * rule.score, 0) / totalWeight
@@ -295,15 +295,15 @@ const satisfied = rules.filter((rule) => rule.score >= 0.95).length
 
 const pct = (x) => `${(x * 100).toFixed(1)}%`
 console.log('## Per file\n')
-console.log('| 文件 | 句 | 平均 | >40 | 段>5 | 模糊 | 指代 | 分号 | 被动 | 链接 | 图 |')
+console.log('| File | Sentences | Avg | >40 | Para >5 | Hedges | Deictics | Semicolons | Passive | Links | Figures |')
 console.log('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|')
 for (const f of perFile) {
-  console.log(`| ${f.name} | ${f.sentences} | ${f.avg.toFixed(1)} | ${f.long} | ${f.longParagraphs} | ${f.hedges} | ${f.deictics} | ${f.semicolons} | ${f.passive} | ${f.links}${f.broken ? ` (${f.broken} 坏)` : ''} | ${f.images}${f.badImages ? ` (${f.badImages} 坏)` : ''} |`)
+  console.log(`| ${f.name} | ${f.sentences} | ${f.avg.toFixed(1)} | ${f.long} | ${f.longParagraphs} | ${f.hedges} | ${f.deictics} | ${f.semicolons} | ${f.passive} | ${f.links}${f.broken ? ` (${f.broken} bad)` : ''} | ${f.images}${f.badImages ? ` (${f.badImages} bad)` : ''} |`)
 }
 
 console.log('\n## Totals\n')
 console.log(`- files: ${stats.files}`)
-console.log(`- sentences: ${stats.sentences}, avg ${(stats.avgSum / stats.sentences).toFixed(1)} CJK chars`)
+console.log(`- sentences: ${stats.sentences}, avg ${(stats.avgSum / stats.sentences).toFixed(1)} units (CJK characters or English words)`)
 console.log(`- sentences over 40: ${stats.long} (${pct(1 - sentencePass)}), pass ${pct(sentencePass)}`)
 console.log(`- paragraphs: ${stats.paragraphs}, over 5 sentences: ${stats.longParagraphs}`)
 console.log(`- hedges: ${stats.hedges}, deictics: ${stats.deictics}, semicolons: ${stats.semicolons}`)
@@ -338,7 +338,7 @@ if (stats.duplicates.length > 0) {
 }
 
 console.log('\n## Score\n')
-console.log('| 规则 | 权重 | 实测 | 得分 |')
+console.log('| Rule | Weight | Measured | Score |')
 console.log('|---|---:|---|---:|')
 for (const rule of rules) {
   const value = typeof rule.value === 'number' ? (Number.isInteger(rule.value) ? rule.value : pct(rule.value)) : rule.value

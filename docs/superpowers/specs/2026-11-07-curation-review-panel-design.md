@@ -29,7 +29,7 @@ route it defined is `lib/curation-cli.js` only)
    `expired-review` finding disappears because the note was fixed, its old
    record stays `pending` forever. Nothing reconciles the queue with the scan
    that just examined the note.
-4. **The panel already owns the safe write machinery.** The 健康 view
+4. **The panel already owns the safe write machinery.** The Health view
    (`lib/memory-panel.js:4015`) renders cards and runs preview → confirm
    mutations (`lib/panel-actions.js:26`, `lib/panel-route.js:615`): a preview
    token is bound to a fingerprint of the facts shown, and confirming re-reads
@@ -46,10 +46,10 @@ route it defined is `lib/curation-cli.js` only)
 
 **Goals (observable):**
 
-- G1. The 健康 page shows the pending review queue (executable proposals and
+- G1. The Health page shows the pending review queue (executable proposals and
   review-only findings named separately), each row openable into a sheet that
   renders the candidate body as Markdown, its sources and a supersede target's
-  before/after, with 批准 / 拒绝 buttons; the decision runs the same
+   before/after, with Approve / Reject buttons; the decision runs the same
   `reviewCurationProposal` the CLI runs.
 - G2. A configured model route lets the plugin review executable proposals on
   its own: apply or reject when the strict verdict is confident and the evidence
@@ -252,12 +252,12 @@ review: {
 the health action. The 32 KiB ceiling is unchanged; the card is bounded by
 construction to well under 8 KiB.
 
-**`lib/memory-panel.js`.** New 健康 card `reviewSection(review, actions)` placed
-after the queue card: a stamp with the pending count, executable rows first
-(kind label, clipped reason, paths, age, 批准… / 拒绝… buttons), review-only rows
-under a sub-heading with one 忽略… button (a reject), an inline empty state, a
-"自动审阅未启用 / 未配置模型路由" note when `auto.enabled` is false or
-`auto.routeConfigured` is false, and a 最近自动处理 list from `recent`. The
+**`lib/memory-panel.js`.** New Health card `reviewSection(review, actions)` placed
+   after the queue card: a stamp with the pending count, executable rows first
+   (kind label, clipped reason, paths, age, Approve… / Reject… buttons), review-only rows
+   under a sub-heading with one Ignore… button (a reject), an inline empty state, a
+   "Automatic review off / no model route configured" note when `auto.enabled` is false or
+   `auto.routeConfigured` is false, and a Recent automatic actions list from `recent`. The
 sheet grows an optional rendered-Markdown body (`sheet.preview.markdown`) below
 the facts; `MUTATION_COPY`/`MUTATION_BUSY`/`MUTATION_FAILURES` gain the two
 mutations and the new refusal codes. `renderMarkdown` is a small pure renderer
@@ -280,7 +280,7 @@ derived family. `test/diagnostic-codec.test.js` stays the binding test.
 
 ### Read, write and failure paths
 
-1. **Human, panel.** 健康 poll → `review` card. Button → POST
+1. **Human, panel.** Health poll → `review` card. Button → POST
    `{action:'preview', mutation:'apply-proposal', args:{proposalId}}` → route
    resolves session/binding → `previewPanelAction` → `services.reviewDetail` →
    token + facts + markdown. Sheet shows it. Confirm → token fingerprint is
@@ -423,10 +423,10 @@ tool-surface change for a diagnostic counter; R4's conservative reading keeps th
 surface fixed. Direct service callers and tests receive it; the `lib/index.js` trigger
 discards the curation result and does not use the count.
 
-**A2 — 2026-11-07, the 健康 review card's measured size supersedes the design
+**A2 — 2026-11-07, the Health review card's measured size supersedes the design
 estimate.** The §Token/context budget sentence "the card is bounded by construction to
 well under 8 KiB" is amended by measurement: a realistic full card (20 pending rows
-with two CJK-ish paths each + 6 recent rows) measures 10,267 B and the whole 健康
+with two CJK-ish paths each + 6 recent rows) measures 10,267 B and the whole Health
 answer 11,000 B, because the frozen row bounds (20 rows, 200-char reasons, 240-char
 paths) cannot fit in 8 KiB for CJK text. The row bounds win; the hard 32 KiB health
 ceiling and the trim order (recent → half items → last-resort empties) are what the

@@ -57,7 +57,7 @@ test('the pointer wording is not a fallback: a reason outside the two categories
       assert.ok(text.includes(reason), `${reason}: the reason is quoted back`)
     } else {
       assert.ok(
-        !text.includes('指针无法读取'),
+        !text.includes('cannot be read'),
         `${reason} must not be described as an unreadable pointer`,
       )
     }
@@ -76,7 +76,17 @@ test('bindHintWithin picks the form that fits, and nothing when neither does', (
     bindHintCompactText(resolution),
     'too small for the full form → the one-line form',
   )
-  assert.equal(bindHintWithin(resolution, 96), bindHintCompactText(resolution))
+  const compact = bindHintCompactText(resolution)
+  assert.equal(
+    bindHintWithin(resolution, codePoints(compact)),
+    compact,
+    'exactly the compact form budget still fits',
+  )
+  assert.equal(
+    bindHintWithin(resolution, codePoints(compact) - 1),
+    null,
+    'one code point short of the compact form is silence',
+  )
   assert.equal(
     bindHintWithin(resolution, 40),
     null,
@@ -105,8 +115,8 @@ test('a hint is one short message, never a report', () => {
 })
 
 test('every reason also has a one-line form that survives the smallest accepted budget', () => {
-  // `briefBudgetChars` goes down to 256, and the full `no-pointer` (261) and
-  // `no-git-root` (270) notices do not fit there — so the message whose whole job is
+  // `briefBudgetChars` goes down to 256, and the full `no-pointer` (570) and
+  // `no-git-root` (565) notices do not fit there — so the message whose whole job is
   // to ask the user a question used to be the one the budget silently dropped, for
   // the rest of the session. Each compact form has to leave room for the wrapper the
   // hook adds, and still name the plugin and the call that answers the question.
@@ -126,7 +136,10 @@ test('every reason also has a one-line form that survives the smallest accepted 
     } else if (reason === 'cwd-missing') {
       // Binding is not the answer here — the directory is gone — so the compact form
       // carries the recovery instead of the call.
-      assert.ok(compact.includes('新开会话'), `${reason}: the one recovery is still named`)
+      assert.ok(
+        compact.includes('open a new session'),
+        `${reason}: the one recovery is still named`,
+      )
       assert.ok(
         !compact.includes('mem_admin'),
         `${reason}: binding is not offered for a directory that is gone`,
@@ -163,8 +176,8 @@ test('the enable reasons hand the decision to the user and name the exact call',
   for (const reason of ['no-pointer', 'no-git-root']) {
     const text = bindHintText(refusal(reason, { cwd: '/work/demo', repoRoot: '/work/demo' }))
     assert.ok(text.includes('mem_admin(action="bind", mode="local")'), `${reason}: names the call`)
-    assert.ok(text.includes('暂不启用'), `${reason}: offers the refusal as a real answer`)
-    assert.ok(text.includes('不要在用户表态前') || text.includes('不要调用 bind'))
+    assert.ok(text.includes('Not now'), `${reason}: offers the refusal as a real answer`)
+    assert.ok(text.includes('do not call bind'))
     assert.ok(text.includes('/work/demo'), `${reason}: quotes the directory in question`)
   }
   const pointer = bindHintText(refusal('no-pointer', { repoRoot: '/work/demo' }))
@@ -174,12 +187,12 @@ test('the enable reasons hand the decision to the user and name the exact call',
 test('a directory that no longer exists is reported as such, with the one recovery that works', () => {
   const text = bindHintText(refusal('cwd-missing', { cwd: '/old/machine/project' }))
   assert.ok(text.includes('/old/machine/project'), 'the recorded directory is named')
-  assert.ok(text.includes('已不存在'))
+  assert.ok(text.includes('no longer exists'))
   assert.ok(
-    text.includes('不要尝试创建该目录'),
+    text.includes('do not try to create that directory'),
     'the plugin must not create the directory for the user',
   )
-  assert.ok(text.includes('新开一个会话'), 'the recovery is stated')
+  assert.ok(text.includes('open a new session'), 'the recovery is stated')
 })
 
 test("an unreadable pointer is the user's to repair — the hint forbids guessing at it", () => {
@@ -187,8 +200,11 @@ test("an unreadable pointer is the user's to repair — the hint forbids guessin
     refusal('pointer-corrupt', { cwd: '/work/demo', repoRoot: '/work/demo' }),
   )
   assert.ok(text.includes('pointer-corrupt'), 'the machine-readable reason is named')
-  assert.ok(text.includes('不会猜测、修复或覆盖'), 'the refusal is stated as deliberate')
-  assert.ok(text.includes('不要在用户确认前删除或重写'))
+  assert.ok(
+    text.includes('will not guess, repair or overwrite'),
+    'the refusal is stated as deliberate',
+  )
+  assert.ok(text.includes('do not delete or rewrite it'))
 })
 
 test('the quoted path cannot start a new line or close the quoted span', () => {
@@ -210,5 +226,5 @@ test('the quoted path cannot start a new line or close the quoted span', () => {
 
 test('a blank or missing path is named as unrecorded rather than left empty', () => {
   const text = bindHintText(refusal('cwd-missing', {}))
-  assert.ok(text.includes('(未记录)'))
+  assert.ok(text.includes('(not recorded)'))
 })

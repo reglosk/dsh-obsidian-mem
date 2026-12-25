@@ -206,7 +206,7 @@ async function mountShell(sessionId = 'session-shell', globals = {}) {
   }
 }
 
-test('the shell keeps the graph tab id, retitles it 记忆 and renders the panel', async () => {
+test('the shell keeps the graph tab id, retitles it Memory and renders the panel', async () => {
   const { exports } = await bundle()
   assert.deepEqual(Array.from(exports.inject), ['betterSidebar'])
   let tab
@@ -437,7 +437,7 @@ test('the graph keeps its canvas and counts what it drew instead of truncating',
     script.includes("import('/obsidian-mem/graph-renderer.js')"),
     'the renderer is unchanged',
   )
-  // 图谱 draws every node in scope: a "first N nodes" notice is the defect the
+  // Graph draws every node in scope: a "first N nodes" notice is the defect the
   // change removed, so the panel must not carry the vocabulary for it either.
   assert.equal(script.includes('graph.truncated'), false, 'no truncation state is rendered')
   assert.equal(script.includes('仅显示前 '), false, 'the old partial-projection sentence is gone')
@@ -472,7 +472,7 @@ test('the top bar is the tab strip itself, with the freshness line and refresh a
   ])
     assert.ok(script.includes(marker), 'the strip carries ' + marker)
   // The clock stays guarded exactly as before: a tab that never polls must not
-  // show a permanent "正在读取…" that will never resolve.
+  // show a permanent "Loading memories…" that will never resolve.
   assert.ok(
     script.includes('const hasClock = meta !== null || onRefresh !== null'),
     'the clock is withheld when no view reported and the tab has no poll',
@@ -743,7 +743,7 @@ test('the heat map keeps the blue business-primary ramp, token-only', async () =
   assert.equal(/\bhsla?\(/u.test(heat), false, 'no hsl() in the heat rules')
 })
 
-test('最近变化 is a token-built activity rail, and the flat list rules are gone', async () => {
+test('Recent changes is a token-built activity rail, and the flat list rules are gone', async () => {
   const { script } = await bundle()
   const css = panelCss(script)
   // The rail: one continuous 1px border-token line through the 12px node column.
@@ -815,12 +815,12 @@ test('the panel POST and the route fence share one same-origin header name', asy
 test('the composed overview starts on the body inset, not on a doubled margin', async () => {
   const { script } = await bundle()
   const css = panelCss(script)
-  // 概览's first block in the composed shell has no view head above it: the shell
+  // Overview's first block in the composed shell has no view head above it: the shell
   // passes `onMeta`, so the view drops its own heading and the KPI band is the
   // first thing the body paints. The band's `margin-top:14px` belongs to the
   // standalone layout (a view head or project card above it); left in the composed
   // layout it doubles the body inset — measured 42px from the search field to the
-  // KPI card instead of the 28px 健康 and 检索 start from. The first block is
+  // KPI card instead of the 28px Health and Search start from. The first block is
   // zeroed; every later KPI band keeps its separation.
   assert.ok(
     css.includes(
@@ -857,13 +857,13 @@ test('the KPI band spreads its readings evenly and the sparkline stays a bounded
   const { script } = await bundle()
   const css = panelCss(script)
   // Equal quarters centred each reading inside a fixed 140.75px box, but the readings
-  // are not equally wide: the sparkline makes the first cell 120px while "0 个" leaves
-  // the last one 29px. The band's own ink therefore measured 25px of space on the left
-  // against 69px on the right at a 593px panel, and the row read as shifted left (the
-  // reported "左右两边的空隙还是不一致"). space-evenly sizes each cell to its content
-  // and divides the remainder equally, so both outer margins and every gap between
-  // cells measure the same; the wide layout drops the dividers that would then sit at
-  // uneven positions.
+  // are not equally wide: the sparkline makes the first cell 120px while "0 entries"
+  // leaves the last one 29px. The band's own ink therefore measured 25px of space on
+  // the left against 69px on the right at a 593px panel, and the row read as shifted
+  // left (the reported "the spaces on the left and right still do not match").
+  // space-evenly sizes each cell to its content and divides the remainder equally, so
+  // both outer margins and every gap between cells measure the same; the wide layout
+  // drops the dividers that would then sit at uneven positions.
   const bandStart = css.indexOf('.mem-panel .mem-kpiline{')
   assert.ok(bandStart >= 0, 'the KPI band rule exists')
   const band = css.slice(bandStart, css.indexOf('}', bandStart))
@@ -891,9 +891,10 @@ test('the figure grid declares its column count so a short card fills its row', 
   const { script } = await bundle()
   const css = panelCss(script)
   // A fixed three-column grid rounds its cells up to a whole row, and the cells it never
-  // fills show the container's own background: the 热层 card (two cells) printed one
-  // solid grey block and the 摘要 card (four cells) printed two. figures() declares how
-  // many cells it has, so a short card spans its row; six keep two full rows of three.
+  // fills show the container's own background: the Hot zone card (two cells) printed
+  // one solid grey block and the Digest card (four cells) printed two. figures()
+  // declares how many cells it has, so a short card spans its row; six keep two full
+  // rows of three.
   for (const marker of [
     '.mem-figures[data-columns="1"]{grid-template-columns:minmax(0,1fr)}',
     '.mem-figures[data-columns="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}',
@@ -1194,7 +1195,7 @@ test('the shell keeps one persistent search box between the tab strip and the vi
       new RegExp('SearchView,\\s*\\{[^}]*\\b' + prop + '\\b', 'u').test(shellSource),
       'SearchView receives ' + prop + ' from the shell',
     )
-  // 检索 is no longer a tab, so polling keeps to the two polling reads.
+  // Search is no longer a tab, so polling keeps to the two polling reads.
   assert.ok(
     script.includes("const polling = view === 'overview' || view === 'health'"),
     'polling covers 概览 and 健康 only',
@@ -1262,7 +1263,7 @@ test('every class the redesigned views consume is styled in the one stylesheet',
     'mem-notice',
     'mem-action-status',
     // Round 5: the per-mutation outcome line drawn in the owning section, and the hot
-    // card's trigger state beside its 整理热层 action.
+    // card's trigger state beside its Compact hot zone action.
     'mem-action-result',
     'mem-hot-state',
     'mem-status',
@@ -1279,7 +1280,7 @@ test('every class the redesigned views consume is styled in the one stylesheet',
     'mem-summary',
     'mem-summary-item',
     'mem-summary-value',
-    // The 概览 charts landed with the chart redesign and are what this list is
+    // The Overview charts landed with the chart redesign and are what this list is
     // really for: each hook is emitted by `lib/memory-panel.js` and has a rule in
     // the stylesheet, so a renamed class in either place fails here.
     // The heat map is a fixed GitHub-style calendar now: a horizontal scroll box, a
@@ -1308,14 +1309,14 @@ test('every class the redesigned views consume is styled in the one stylesheet',
     'mem-flow-legend',
     'mem-flow-swatch',
     'mem-flow-legend-label',
-    // 标签频率 is a squarified treemap now: area is the count, and each tile prints
-    // its own digits. The five `mem-freq*` bar classes are retired with their
+    // Tag frequency is a squarified treemap now: area is the count, and each tile
+    // prints its own digits. The five `mem-freq*` bar classes are retired with their
     // producer (the ranked list they styled is gone, not merely unused).
     'mem-treemap',
     'mem-treemap-tile',
     'mem-treemap-name',
     'mem-treemap-value',
-    // 健康's charts: the gauge band, the figure grid, and the two bar shapes.
+    // Health's charts: the gauge band, the figure grid, and the two bar shapes.
     'mem-gauges',
     'mem-gauge',
     'mem-gauge-label',
@@ -1354,8 +1355,8 @@ test('every class the redesigned views consume is styled in the one stylesheet',
     'mem-comp-status',
     'mem-comp-status-label',
     'mem-comp-status-value',
-    // The 构成 Sankey: an SVG drawn only from the real type×status joint counts; the
-    // bar above stays as the fallback when the wire carries no flow.
+    // The Composition Sankey: an SVG drawn only from the real type×status joint counts;
+    // the bar above stays as the fallback when the wire carries no flow.
     'mem-sankey',
     // Round 2: the Sankey's own horizontal scroll box and the canvas inside it.
     'mem-sankey-scroll',
@@ -1366,8 +1367,8 @@ test('every class the redesigned views consume is styled in the one stylesheet',
     'mem-sankey-label',
     'mem-sankey-value',
     'mem-sankey-leader',
-    // 最近变化 is a GitHub contribution-activity rail: one group per updated day, a
-    // node per group, items with their own dots. The flat mem-recent* list and its
+    // Recent changes is a GitHub contribution-activity rail: one group per updated day,
+    // a node per group, items with their own dots. The flat mem-recent* list and its
     // mem-dot are retired with their producer (not merely unused).
     'mem-timeline',
     'mem-timeline-group',
@@ -1382,7 +1383,7 @@ test('every class the redesigned views consume is styled in the one stylesheet',
     'mem-timeline-main',
     'mem-timeline-title',
     'mem-timeline-meta',
-    // Round 5: the quiet '仅显示最近 K 条' hint under a sampled day's total.
+    // Round 5: the quiet 'Showing the latest K only' hint under a sampled day's total.
     'mem-timeline-more',
     'mem-searchbar',
     'mem-search-field',
@@ -1430,7 +1431,7 @@ test('every class the redesigned views consume is styled in the one stylesheet',
     'mem-sheet-actions',
     'mem-sheet-confirm',
     'mem-sheet-cancel',
-    // 待审阅: the curation review card (executable rows, the read-only findings
+    // Pending: the curation review card (executable rows, the read-only findings
     // group, the honest auto-review note and the recent-decisions list) and the
     // sheet's rendered-Markdown region with its block/inline element hooks.
     'mem-review',
@@ -1491,7 +1492,7 @@ test('every class the redesigned views consume is styled in the one stylesheet',
   // activity rail add. Round 5 adds the inline outcome line, the hot trigger state and
   // the sampled-day hint on the activity rail; round 2 adds the composition Sankey's
   // scroll box and canvas pair; the curation review adds the 13 review-card hooks plus
-  // the 11 rendered-Markdown hooks (24, hence 177), plus the 待审阅 row-open control
+  // the 11 rendered-Markdown hooks (24, hence 177), plus the Pending row-open control
   // (178). The count is what makes a deleted
   // producer fail even when the list happens to still cover the rest — the subset check
   // alone would pass on a shrunken view.
@@ -2276,7 +2277,7 @@ test('the Sankey scrolls inside its own horizontal box', async () => {
 })
 
 // ─────────────────────────────────────────────────────────────────────────────
-// The DSH plug-in page's 配置 section (Task 7).
+// The DSH plug-in page's Configuration section (Task 7).
 //
 // The owner asked for graphical settings instead of hand-edited profile YAML.
 // DSH already renders a configuration section on a bundle's Plugins page when the
@@ -2511,7 +2512,7 @@ const SETTINGS_FIELDS = [
   { path: 'futureCount', type: 'number', integer: true, default: 3, min: 1, max: 9 },
   { path: 'futureRatio', type: 'number', default: 0.5, min: 0, exclusiveMin: true },
   { path: 'futureCeiling', type: 'number', default: 10, max: 10, exclusiveMax: true },
-  // No host default: its row must show no 默认 hint.
+  // No host default: its row must show no Default hint.
   { path: 'futureText', type: 'string' },
 ]
 
@@ -2595,7 +2596,7 @@ const settingsButton = (tree, label) =>
   )
 const settingsStrings = (tree) => chromeText(tree)
 
-test('the plugin registers its 配置 seat through a nested optional slots inject', async () => {
+test('the plugin registers its Configuration seat through a nested optional slots inject', async () => {
   const { exports, services, seats, registrations } = await mountPlugin()
   assert.deepEqual(
     services.map((names) => Array.from(names)),

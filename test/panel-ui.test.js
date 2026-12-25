@@ -471,12 +471,12 @@ test('the overview reports project, clock and refresh to the shell and bands its
   )
   assert.equal(byClass(groups[0], 'mem-stamp').length, 0, 'the type is not printed twice')
 
-  // The health strip is passive and one action opens 健康.
+  // The health strip is passive and one action opens Health.
   const strip = nodes(tree).find(
     (node) => node?.type === 'section' && node.props['aria-label'] === '健康',
   )
   assert.ok(strip, 'the overview keeps its health section')
-  // The fixture has no failed jobs, so the strip carries 索引/扫描/热层.
+  // The fixture has no failed jobs, so the strip carries Index/Scanned/Hot zone.
   assert.equal(byClass(strip, 'mem-summary-item').length, 3)
   assert.ok(
     byClass(strip, 'mem-summary-item').every((cell) => cell.type !== 'button'),
@@ -488,7 +488,7 @@ test('the overview reports project, clock and refresh to the shell and bands its
 test('each KPI cell is one label, one value line and its own unit, centred as a row', async (t) => {
   // The band is four equal cells; centring is a stylesheet job, so this test pins the
   // template it centres — every cell keeps exactly one label, one value line and one
-  // unit, and only 记忆条目 carries the sparkline row. A cell that grew a second label
+  // unit, and only Memories carries the sparkline row. A cell that grew a second label
   // or lost its unit would centre the wrong reading.
   stubFetch(t, () =>
     ok(overviewValue({ activity: activityFixture(), tags: { items: [], total: 0 } })),
@@ -513,7 +513,7 @@ test('each KPI cell is one label, one value line and its own unit, centred as a 
   for (const cell of cells.slice(1)) assert.equal(byClass(cell, 'mem-kpi-spark').length, 0)
 })
 
-test('overview KPI cells jump: 待处理 opens 健康, the other three open 检索', async (t) => {
+test('overview KPI cells jump: Pending opens Health, the other three open Search', async (t) => {
   stubFetch(t, () => ok(overviewValue()))
   const jumps = []
   const render = mount(t, 'OverviewView')
@@ -529,8 +529,9 @@ test('overview KPI cells jump: 待处理 opens 健康, the other three open 检�
 
 test('composed, the tab names the page: no duplicate heading and no search jump', async (t) => {
   // The shell mounts every view with `onMeta`, so that prop is the "composed" signal.
-  // A "概览" headline under a 概览 tab is the same word twice, and a 去检索 jump
-  // pointed at a box that is now permanently one row above the body.
+  // An "Overview" headline under an Overview tab is the same word twice, and a
+  // "Search all memories" jump pointed at a box that is now permanently one row above
+  // the body.
   stubFetch(t, () =>
     ok(overviewValue({ activity: activityFixture(), tags: { items: [], total: 0 } })),
   )
@@ -578,7 +579,7 @@ test('composed, the tab names the page: no duplicate heading and no search jump'
 })
 
 // ---------------------------------------------------------------------------
-// The five 概览 charts (design §3.4, acceptance §6.5)
+// The five Overview charts (design §3.4, acceptance §6.5)
 // ---------------------------------------------------------------------------
 
 /**
@@ -717,7 +718,7 @@ test('the activity heat map is a fixed GitHub-style calendar of every served day
   assert.equal(byClass(tree, 'mem-flow').length, 1, 'the flow chart is drawn from it too')
 })
 
-test('a month that starts in the last column keeps its trailing 月', async (t) => {
+test('a month that starts in the last column keeps its trailing month label', async (t) => {
   // The 2026-11-03 defect: that window's last column began on Nov 1, so the "11月"
   // label sat at the final column, 10px before the grid edge, and the months row
   // (width = gridWidth, overflow:hidden) clipped it to "11". The row now reserves a
@@ -864,7 +865,8 @@ test('the heat map tooltip is the only hover reading, and scrolling hides it', a
   assert.match(String(tip[0].props.children[0]), /^\d{4}-\d{2}-\d{2} · [1-9]\d* 条$/u)
   assert.match(String(tip[0].props.style.left), /^\d+px$/u, 'positioned over the hovered cell')
   assert.match(String(tip[0].props.style.top), /^\d+px$/u)
-  // A quiet day says 无记录 in the tooltip while its aria-label keeps the honest count.
+  // A quiet day says no changes in the tooltip while its aria-label keeps the honest
+  // count.
   const quiet = real.find((cell) => /· 0 条$/u.test(String(cell.props['aria-label'])))
   assert.ok(quiet, 'the fixture has quiet days')
   quiet.props.onMouseEnter()
@@ -910,8 +912,8 @@ test('a panel wider than the fixed calendar centres the calendar and its tooltip
   // 800px here, so the auto inline margins put the canvas' left edge
   // (800-684)/2 = 58px from the scroll box's edge. The tooltip anchors from that
   // same edge, so hovering the first served day must land at 58 + 14 + 5 = 77px,
-  // not at 19px — the defect the user reported as "热力图靠左" was the calendar
-  // starting at the scroll box edge with the rest of a wide panel empty.
+  // not at 19px — the defect the user reported as "heat map left-aligned" was the
+  // calendar starting at the scroll box edge with the rest of a wide panel empty.
   stubFetch(t, () =>
     ok(overviewValue({ activity: activityFixture(371), tags: { items: [], total: 0 } })),
   )
@@ -1450,7 +1452,7 @@ test('the empty-flow sentence names the short window’s own week count', async 
 })
 
 // ---------------------------------------------------------------------------
-// 最近变化 as a GitHub contribution-activity rail (item 4). One group per updated
+// Recent changes as a GitHub contribution-activity rail (item 4). One group per updated
 // calendar day, newest first, read from the string's own date parts: a bare
 // `YYYY-MM-DD` must never go through Date.parse, because that parses as UTC
 // and shifts the day in every non-UTC zone.
@@ -1464,7 +1466,7 @@ function calendarDayFromToday(offset) {
   return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
 }
 
-test('最近变化 is a contribution-activity rail grouped by calendar day', async (t) => {
+test('Recent changes is a contribution-activity rail grouped by calendar day', async (t) => {
   const today = calendarDayFromToday(0)
   const yesterday = calendarDayFromToday(-1)
   const recent = [
@@ -1641,7 +1643,7 @@ test('a busy day prints its activity total with a sample hint', async (t) => {
 
 test('when every sampled row is today, two older active days are aggregated', async (t) => {
   // The reported live bug: the newest 8 notes were all from today, so the rail showed
-  // only 今天 although yesterday and the days before had changes. Up to two older days
+  // only Today although yesterday and the days before had changes. Up to two older days
   // with activity and no sampled row are unioned as aggregate-only groups.
   const today = calendarDayFromToday(0)
   const twoDaysAgo = calendarDayFromToday(-2)
@@ -1700,7 +1702,7 @@ test('when every sampled row is today, two older active days are aggregated', as
   assert.equal(byClass(groups[0], 'mem-timeline-more').length, 1, 'today keeps its sample hint')
 })
 
-test('an empty 最近变化 keeps its sentence instead of drawing an empty rail', async (t) => {
+test('an empty Recent changes keeps its sentence instead of drawing an empty rail', async (t) => {
   stubFetch(t, () => ok(overviewValue({ activity: null, tags: null, recent: [] })))
   const render = mount(t, 'OverviewView')
   render(chartProps())
@@ -1711,13 +1713,13 @@ test('an empty 最近变化 keeps its sentence instead of drawing an empty rail'
 })
 
 // ---------------------------------------------------------------------------
-// 标签频率 as a squarified treemap. The chart's one quantitative channel is AREA,
+// Tag frequency as a squarified treemap. The chart's one quantitative channel is AREA,
 // so every expectation below recomputes an area from the tile's own percentages
 // and compares it with the tag's share — the layout is never taken on trust.
 // ---------------------------------------------------------------------------
 
 /**
- * The tiles of the 标签频率 treemap, in reading order, with their geometry.
+ * The tiles of the Tag frequency treemap, in reading order, with their geometry.
  *
  * The layout runs in MEASURED pixel space — the map's box is the measured block
  * width by a height derived from it — so every style value here is a plain CSS
@@ -1836,7 +1838,7 @@ test('the tag frequency chart is a treemap whose areas are the tag counts', asyn
     'ranks follow the payload order and stop at the palette depth',
   )
   // The full list is in the accessibility tree, not only in a tooltip. It is the
-  // 标签频率 section's own list — the heat map also owns a `mem-sr` span per cell —
+  // Tag frequency section's own list — the heat map also owns a `mem-sr` span per cell —
   // so the lookup starts at that section rather than at the view root.
   const frequency = nodes(tree).find(
     (node) => node?.type === 'section' && node.props['aria-label'] === '标签频率',
@@ -1906,7 +1908,7 @@ test('without a flow, the composition falls back to the capped bar and legend', 
     3,
     'no two segments share a colour: ' + segClasses.join(','),
   )
-  // The two largest keep their own names; the rest fold into one honest 其他.
+  // The two largest keep their own names; the rest fold into one honest Other.
   const names = byClass(tree, 'mem-comp-name').map((node) => node.props.children[0])
   assert.deepEqual(names, ['约定', '决策', '文档', '踩坑', 'hub', '术语表', 'misc'])
   // The legend still lists every type with its exact count, and the segments add up:
@@ -2220,7 +2222,7 @@ function formatCountForTest(value) {
 }
 
 // ---------------------------------------------------------------------------
-// The 构成 Sankey (joint type×status flow). The fixture's two margins add up on
+// The Composition Sankey (joint type×status flow). The fixture's two margins add up on
 // paper, and every layout number in the expectations is recomputable from those
 // counts and the chart's declared 292×200 coordinate space: 180 usable units
 // across 60 notes is 3 units per note, with a 4-unit gap between nodes.
@@ -2257,7 +2259,7 @@ function titleOf(element) {
   return found?.props?.children?.[0]
 }
 
-/** Render 概览 once with these counts; the chart data stays present so only 构成 changes. */
+/** Render Overview once with these counts; the chart data stays present so only Composition changes. */
 async function renderOverviewWith(t, counts, options) {
   stubFetch(t, () => ok(overviewValue({ counts, activity: activityFixture(), tags: null })))
   const render = mount(t, 'OverviewView', options)
@@ -2809,7 +2811,7 @@ test('with no shell callback the chips still render and a run reads once', async
   assert.equal(byClass(tree, 'mem-filter-option').length >= 6, true, 'the groups still render')
 })
 
-test('the results head offers 返回 only when the shell can close the search', async (t) => {
+test('the results head offers Back only when the shell can close the search', async (t) => {
   stubFetch(t, () => ok({ hits: [hit('a.md', '决策一')], limit: 25, hasMore: false, tookMs: 1 }))
   const render = mount(t, 'SearchView')
   const closed = []
@@ -2829,7 +2831,7 @@ test('the results head offers 返回 only when the shell can close the search', 
   assert.equal(byText(tree, '返回').length, 0, 'no 返回 without a shell callback')
 })
 
-test('显示更多 reports the wider page to the shell instead of running its own read', async (t) => {
+test('Show more reports the wider page to the shell instead of running its own read', async (t) => {
   const sent = stubFetch(t, () =>
     ok({ hits: [hit('a.md', '决策一')], limit: 25, hasMore: true, tookMs: 1 }),
   )
@@ -2943,7 +2945,7 @@ test('search marks only terms of two or more characters, case-insensitively and 
 })
 
 test('the health page leads with gauges and keeps every reading a number', async (t) => {
-  // The appraisal carries real findings so the 今日摘要 section draws its severity
+  // The appraisal carries real findings so the Digest section draws its severity
   // bar chart; the empty-appraisal branch is asserted separately below.
   stubFetch(t, () =>
     ok(
@@ -2986,7 +2988,7 @@ test('the health page leads with gauges and keeps every reading a number', async
     ['就绪', '2 个', '80%', '最近 1 天'],
     'each gauge states its own reading in digits or a one-word state',
   )
-  // The fills are the same ratios as the readings: 索引 ready is full, the queue
+  // The fills are the same ratios as the readings: Index ready is full, the queue
   // is 1 failed of 2 pending, the hot zone is 7200/9000 and the digest exists.
   const fills = byClass(band, 'mem-gauge-fill')
   assert.deepEqual(
@@ -3007,7 +3009,7 @@ test('the health page leads with gauges and keeps every reading a number', async
     assert.equal(track[0].props['aria-hidden'], true, 'the track is the reading’s echo')
   }
 
-  // 索引: the six-row <dl> is now one figure grid plus the state stamp.
+  // Index: the six-row <dl> is now one figure grid plus the state stamp.
   assert.equal(byClass(tree, 'mem-facts').length, 0, 'the ledger rows are retired')
   const figures = byClass(tree, 'mem-figure')
   assert.ok(figures.length >= 6, 'every index fact keeps a cell: ' + figures.length)
@@ -3020,16 +3022,16 @@ test('the health page leads with gauges and keeps every reading a number', async
   assert.ok(byClass(tree, 'mem-stamp').some((node) => node.props.children[0] === '就绪'))
   assert.equal(byClass(tree, 'mem-meter-track').length, 1, 'the hot meter is kept')
   // Each grid declares how many cells it holds, so a short card fills its row instead
-  // of leaving the grid's own background showing through: 索引 prints six cells (two
-  // rows of three), 热层 two, 今日摘要 four.
+  // of leaving the grid's own background showing through: Index prints six cells (two
+  // rows of three), Hot zone two, Digest four.
   assert.deepEqual(
     byClass(tree, 'mem-figures').map((node) => node.props['data-columns']),
     ['3', '2', '4'],
     'the grid column count follows the number of cells it prints',
   )
 
-  // 待处理作业 is one stacked bar over 排队/失败/延迟, and its legend prints each
-  // count: a segment width alone would be unreadable at 320px.
+  // Pending jobs is one stacked bar over Queued/Failed/Deferred, and its legend prints
+  // each count: a segment width alone would be unreadable at 320px.
   const queueSection = find(
     tree,
     (node) => node?.type === 'section' && node.props['aria-label'] === '待处理作业',
@@ -3057,7 +3059,7 @@ test('the health page leads with gauges and keeps every reading a number', async
     'the legend prints the counts the bar cannot',
   )
 
-  // 热层: the meter, two figures and one zone stacked bar with its per-zone line.
+  // Hot zone: the meter, two figures and one zone stacked bar with its per-zone line.
   const hotSection = find(
     tree,
     (node) => node?.type === 'section' && node.props['aria-label'] === '热层',
@@ -3078,7 +3080,7 @@ test('the health page leads with gauges and keeps every reading a number', async
     'the segment length is the zone’s character count',
   )
 
-  // 今日摘要: figures, a severity bar chart, and at most three named findings.
+  // Digest: figures, a severity bar chart, and at most three named findings.
   assert.equal(byClass(tree, 'mem-digest').length, 1)
   assert.ok(texts(tree).some((text) => String(text).includes('今日摘要')))
   const digestSection = find(
@@ -3112,7 +3114,7 @@ test('the health page leads with gauges and keeps every reading a number', async
   assert.equal(byClass(digestSection, 'mem-row-title').length, 3, 'three finding rows at most')
   assert.ok(countText(tree, '另有 1 条待复核') === 1, 'the unnamed remainder is counted once')
 
-  // 诊断记录: an event-mix bar chart plus the three most recent rows.
+  // Diagnostics: an event-mix bar chart plus the three most recent rows.
   assert.ok(
     texts(tree).some((text) => String(text).includes('诊断记录')),
     'the section is retitled',
@@ -3145,7 +3147,7 @@ test('the health page leads with gauges and keeps every reading a number', async
 })
 
 // ---------------------------------------------------------------------------
-// 検索: one derived status, one render site (the reported duplicate class)
+// Search: one derived status, one render site (the reported duplicate class)
 // ---------------------------------------------------------------------------
 
 test('search renders every status string at most once across idle, loading, results, empty and error', async (t) => {
@@ -3572,7 +3574,7 @@ test('the retry action previews facts then confirms one token and reports the ou
     'the sheet closes',
   )
   // The success belongs to the card that owns the action: a notice at the top of the
-  // long 健康 page is off-screen while the reader is at the queue, which is precisely
+  // long Health page is off-screen while the reader is at the queue, which is precisely
   // the "no visible feedback" bug.
   const queueNode = find(
     tree,
@@ -3955,10 +3957,11 @@ test('the hot card states whether the trigger line has been crossed', async (t) 
   assert.ok(state[0].props.className.split(' ').includes('is-warn'))
 })
 
-test('整理热层 that moves nothing explains why inside the hot card', async (t) => {
+test('Compact hot zone that moves nothing explains why inside the hot card', async (t) => {
   // The live result was moved 0 / folded 0 / reclaimed 0 because 5,728 < the 6,030
-  // trigger. "已压缩热层：搬出 0，折叠 0，回收 0 字符" explained nothing; the outcome now
-  // names the hot usage, the trigger line and the rule, in the card the reader is on.
+  // trigger. "Compacted hot zone: moved 0, folded 0, reclaimed 0 characters" explained
+  // nothing; the outcome now names the hot usage, the trigger line and the rule, in
+  // the card the reader is on.
   const hot = { ...healthValue().hot, used: 5728, archivable: 14, compactable: 14 }
   stubFetch(t, (body) => {
     if (body.action === 'preview') return ok(previewValue('compact-hot'))
@@ -4001,7 +4004,7 @@ test('整理热层 that moves nothing explains why inside the hot card', async (
   assert.equal(byClass(tree, 'mem-action-status').length, 0, 'no top-of-page notice for a success')
 })
 
-test('发布项目摘要 reports the written file and its size in the digest card', async (t) => {
+test('Publish project digest reports the written file and its size in the digest card', async (t) => {
   stubFetch(t, (body) => {
     if (body.action === 'preview') return ok(previewValue('refresh-digest'))
     if (body.action === 'confirm')
@@ -4559,7 +4562,7 @@ test('an en locale measures the Sankey columns and scrolls the whole chart', asy
 })
 
 test('the composed en health tab drops its own heading and translates the zone names', async (t) => {
-  // The shell passes onMeta from the 健康 tab; that tab already names the page, so the
+  // The shell passes onMeta from the Health tab; that tab already names the page, so the
   // view must not print the title a second time. The hot file's zone names are real zh
   // server data here, which also pins the panel's translation of them.
   const hot = {
@@ -4589,8 +4592,8 @@ test('the composed en health tab drops its own heading and translates the zone n
 })
 
 test('the composed zh health tab drops the repeated heading and keeps zone names literal', async (t) => {
-  // Same rule in the default locale: the 健康 tab names the page, so the composed view
-  // prints no 健康 heading. The zone names are still the server's own words.
+  // Same rule in the default locale: the Health tab names the page, so the composed view
+  // prints no Health heading. The zone names are still the server's own words.
   stubFetch(t, () => ok(healthValue()))
   const render = mount(t, 'HealthView')
   const props = { sessionId: 'session-a', visible: true, onMeta: () => {} }
@@ -4611,10 +4614,10 @@ test('the composed zh health tab drops the repeated heading and keeps zone names
 })
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 待审阅: the curation review queue card and the sheet's rendered Markdown.
+// Review queue: the curation review queue card and the sheet's rendered Markdown.
 //
 // The wire shape is frozen by the feature spec (R10) and Task 1/2 implement it:
-// the 健康 payload carries a `review` card, a preview for `apply-proposal` /
+// the Health payload carries a `review` card, a preview for `apply-proposal` /
 // `reject-proposal` may carry a host-assembled `markdown` string, and a confirm
 // answers `{mutation, result, replayed}`. These fixtures speak exactly that
 // contract, so the view is tested against the shapes the host produces rather
@@ -5054,13 +5057,13 @@ test('the review card states honestly why automatic review is idle', async (t) =
   )
 })
 
-test('an older host without a review card renders no 待审阅 card at all', async (t) => {
+test('an older host without a review card renders no Review queue card at all', async (t) => {
   stubFetch(t, () => ok(healthValue()))
   const { tree } = await health(t)
   assert.equal(reviewSectionNode(tree), undefined, 'an absent review card renders nothing')
 })
 
-test('a stale apply preview closes the sheet, refreshes 健康 and says so', async (t) => {
+test('a stale apply preview closes the sheet, refreshes Health and says so', async (t) => {
   const sent = stubFetch(t, (body) => {
     if (body.action === 'preview') return ok(reviewPreview())
     if (body.action === 'confirm') return failure(409, 'preview-stale', 'stale preview')
@@ -5100,7 +5103,7 @@ test('a non-executable operation refusal maps to its own copy, not the generic l
   // the preview is refused with `operation-not-executable` (409). That refusal
   // invalidates the token like the other proposal refusals, so the sheet closes and
   // the page-level notice names the cause in the reader's language — an unmapped
-  // code would fall through to the mixed-language `操作失败（code）` line.
+  // code would fall through to the mixed-language `Action failed (code)` line.
   stubFetch(t, (body) => {
     if (body.action === 'preview') return ok(reviewPreview())
     if (body.action === 'confirm')
@@ -5265,8 +5268,8 @@ test('a trimmed review list never pretends the queue is empty', async (t) => {
   // The health answer is bounded: the last-resort trim empties `items`, and the
   // list stage can halve a queue to zero, while `pending` (the required count)
   // still names the waiting work. The empty sentence belongs to the QUEUE, so it
-  // must key off the wire count — otherwise the card says "20 条" above
-  // "没有待审阅的记忆".
+  // must key off the wire count — otherwise the card says "20 items" above
+  // "Nothing waiting for review".
   let reads = 0
   stubFetch(t, () => {
     const trimmed = reads++ === 0
@@ -5330,7 +5333,7 @@ test('the defensive Markdown cap never splits a surrogate pair', async (t) => {
 test('an unclosed fence closes at EOF, and a balanced body keeps its framing', async (t) => {
   // Two layers, two assertions. The renderer must terminate an open fence at EOF
   // (no hang) even before the host's balanced-document fix lands; and a balanced
-  // document — the host closes the candidate's fence before `## 来源` — must keep
+  // document — the host closes the candidate's fence before `## Sources` — must keep
   // the framing out of the code block. A body whose balanced fence was cut by the
   // byte clip is exactly the unbalanced first case.
   const unbalanced = ['候选正文', '', '```js', 'const a = 1', '## 不应成为标题'].join('\n')

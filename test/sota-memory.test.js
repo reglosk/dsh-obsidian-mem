@@ -805,7 +805,7 @@ test('M4: mem_read(view="excerpt") pagination/truncation/errors & compact 1800-c
   const brief = await world.services.brief({}, new AbortController().signal, {})
   assert.equal([...brief.text].length <= BRIEF_COMPACT_TARGET_CHARS, true)
   assert.match(brief.text, /Always verify checksums/)
-  assert.match(brief.text, /- 目录：Decisions · Docs · Gotchas/)
+  assert.match(brief.text, /- Directories: Decisions · Docs · Gotchas/)
 
   // D5-F5-EDGE: sweep path lengths around exact 512-char boundary; non-empty slices must never return text === ''
   for (const extra of [96, 98, 99, 100, 102]) {

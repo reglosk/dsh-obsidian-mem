@@ -188,23 +188,23 @@ function overview() {
   const h = 450
   const parts = []
 
-  parts.push(text({ x: 50, y: 46, value: '你的代码仓库', size: 18, weight: 650 }))
+  parts.push(text({ x: 50, y: 46, value: 'Your code repository', size: 18, weight: 650 }))
   parts.push(box({ x: 50, y: 76, w: 280, h: 120, title: '.obsidian-mem', sub: ['projectId', 'slug', 'displayName', 'schema: 1'], fill: ACCENT_BG, stroke: ACCENT, align: 'top' }))
-  parts.push(box({ x: 50, y: 220, w: 280, h: 90, title: '源码', sub: ['README / 构建配置'], fill: WHITE, align: 'top' }))
+  parts.push(box({ x: 50, y: 220, w: 280, h: 90, title: 'Source', sub: ['README / build config'], fill: WHITE, align: 'top' }))
 
-  parts.push(text({ x: 440, y: 46, value: 'DSH 宿主进程', size: 18, weight: 650 }))
-  parts.push(box({ x: 440, y: 76, w: 320, h: 230, title: 'obsidian-mem 插件', sub: ['六个 mem_* 工具', '会话钩子：简报 / 检索', '捕获 → 蒸馏 → 整理', '事务写入'], fill: SURFACE, align: 'top', titleSize: 16 }))
-  parts.push(box({ x: 440, y: 346, w: 320, h: 70, title: '模型路由', sub: ['只在蒸馏时调用'], fill: WHITE, titleSize: 14 }))
+  parts.push(text({ x: 440, y: 46, value: 'DSH host process', size: 18, weight: 650 }))
+  parts.push(box({ x: 440, y: 76, w: 320, h: 230, title: 'obsidian-mem plugin', sub: ['Six mem_* tools', 'Session hooks: brief / retrieval', 'Capture → distill → curate', 'Transactional writes'], fill: SURFACE, align: 'top', titleSize: 16 }))
+  parts.push(box({ x: 440, y: 346, w: 320, h: 70, title: 'Model routing', sub: ['Called only during distillation'], fill: WHITE, titleSize: 14 }))
 
-  parts.push(text({ x: 880, y: 46, value: 'Obsidian vault（本地目录）', size: 16, weight: 650 }))
+  parts.push(text({ x: 880, y: 46, value: 'Obsidian vault (local directory)', size: 16, weight: 650 }))
   parts.push(box({ x: 880, y: 76, w: 270, h: 230, title: 'Projects/<slug>--<id8>/', sub: ['Docs/', 'Decisions/', 'Conventions/', 'Pitfalls/', 'Daily/', 'Inbox/', '_meta/hot.md'], fill: WHITE, align: 'top', titleSize: 13.5, subSize: 12.5 }))
 
   parts.push(arrow({ points: [[330, 136], [440, 136]] }))
   parts.push(label({ x: 385, y: 126, value: 'projectId', size: 11.5 }))
   parts.push(arrow({ points: [[760, 240], [880, 240]] }))
-  parts.push(label({ x: 820, y: 230, value: '写 Markdown', size: 11.5 }))
+  parts.push(label({ x: 820, y: 230, value: 'Write Markdown', size: 11.5 }))
   parts.push(arrow({ points: [[600, 306], [600, 346]] }))
-  parts.push(label({ x: 690, y: 332, value: '蒸馏调用', size: 11.5 }))
+  parts.push(label({ x: 690, y: 332, value: 'Distillation call', size: 11.5 }))
 
   return svg(w, h, parts.join('\n'))
 }
@@ -217,7 +217,7 @@ function layers() {
   const h = 790
   const parts = []
 
-  parts.push(text({ x: 50, y: 26, value: '依赖只能向下', size: 13, weight: 600, color: MUTED }))
+  parts.push(text({ x: 50, y: 26, value: 'Dependencies point down only', size: 13, weight: 600, color: MUTED }))
   parts.push(arrow({ points: [[70, 42], [70, 748]] }))
 
   const band = (y, height, name, fill = SURFACE) => {
@@ -230,46 +230,46 @@ function layers() {
     })
   }
 
-  band(40, 64, '宿主 API')
+  band(40, 64, 'Host API')
   parts.push(text({ x: 255, y: 78, value: "ctx.tools · ctx.on · ctx.get('llm')", size: 13.5, color: MUTED }))
 
-  band(122, 92, '入口\nL10 / L9')
-  parts.push(box({ x: 255, y: 140, w: 420, h: 56, title: 'index.js', sub: ['装配：配置、服务、工具、钩子'], titleSize: 14, subSize: 12 }))
-  parts.push(box({ x: 695, y: 140, w: 420, h: 56, title: 'tools.js', sub: ['稳定对外导出面'], titleSize: 14, subSize: 12 }))
+  band(122, 92, 'Entry\nL10 / L9')
+  parts.push(box({ x: 255, y: 140, w: 420, h: 56, title: 'index.js', sub: ['Wiring: config, services, tools, hooks'], titleSize: 14, subSize: 12 }))
+  parts.push(box({ x: 695, y: 140, w: 420, h: 56, title: 'tools.js', sub: ['Stable public surface'], titleSize: 14, subSize: 12 }))
 
-  band(232, 126, '编排\nL8 / L7')
-  parts.push(box({ x: 255, y: 256, w: 280, h: 78, title: 'services.js', sub: ['六个工具的服务'], titleSize: 14, subSize: 12 }))
-  parts.push(box({ x: 550, y: 256, w: 280, h: 78, title: 'hooks.js', sub: ['会话事件与注入'], titleSize: 14, subSize: 12 }))
-  parts.push(box({ x: 845, y: 256, w: 280, h: 78, title: 'brief.js', sub: ['预算内组装简报'], titleSize: 14, subSize: 12 }))
+  band(232, 126, 'Orchestration\nL8 / L7')
+  parts.push(box({ x: 255, y: 256, w: 280, h: 78, title: 'services.js', sub: ['Services for the six tools'], titleSize: 14, subSize: 12 }))
+  parts.push(box({ x: 550, y: 256, w: 280, h: 78, title: 'hooks.js', sub: ['Session events and injection'], titleSize: 14, subSize: 12 }))
+  parts.push(box({ x: 845, y: 256, w: 280, h: 78, title: 'brief.js', sub: ['Brief assembly within budget'], titleSize: 14, subSize: 12 }))
 
-  band(376, 156, '领域\nL5 / L6')
+  band(376, 156, 'Domain\nL5 / L6')
   const domain = [
-    ['memory.js', '笔记与取代'],
-    ['vault.js', '绑定与注册表'],
-    ['capture.js', '队列与重试'],
-    ['hot.js', '热层与归档'],
-    ['curation', '整理与提案'],
+    ['memory.js', 'Notes and supersede'],
+    ['vault.js', 'Binding and registry'],
+    ['capture.js', 'Queue and retry'],
+    ['hot.js', 'Hot layer and archive'],
+    ['curation', 'Curation and proposals'],
   ]
   domain.forEach(([title, sub], i) => {
     parts.push(box({ x: 255 + i * 180, y: 406, w: 170, h: 96, title, sub: [sub], titleSize: 13, subSize: 11.5 }))
   })
 
-  band(550, 116, '基础\nL0–L4')
+  band(550, 116, 'Foundation\nL0–L4')
   const base = [
-    ['transaction.js', '锁与恢复'],
-    ['search / index-db', '检索与索引'],
-    ['frontmatter / pointer', '解析与路径'],
-    ['note-style.js', '语言规则'],
+    ['transaction.js', 'Lock and recovery'],
+    ['search / index-db', 'Retrieval and index'],
+    ['frontmatter / pointer', 'Parsing and paths'],
+    ['note-style.js', 'Language rules'],
   ]
   base.forEach(([title, sub], i) => {
     parts.push(box({ x: 255 + i * 210, y: 573, w: 195, h: 70, title, sub: [sub], titleSize: 12.5, subSize: 11.5 }))
   })
 
-  band(684, 86, '存储', '#f1f5f9')
+  band(684, 86, 'Storage', '#f1f5f9')
   const storage = [
-    ['vault Markdown', '事实来源'],
-    ['SQLite 索引', '可重建缓存'],
-    ['数据根', '锁 / 队列 / 回执'],
+    ['vault Markdown', 'Source of truth'],
+    ['SQLite index', 'Rebuildable cache'],
+    ['Data root', 'Lock / queue / receipt'],
   ]
   storage.forEach(([title, sub], i) => {
     parts.push(box({ x: 255 + i * 300, y: 703, w: 280, h: 50, title, sub: [sub], titleSize: 12.5, subSize: 11.5 }))
@@ -279,7 +279,7 @@ function layers() {
     parts.push(arrow({ points: [[600, y], [600, y + 12]] }))
   }
 
-  parts.push(text({ x: 1170, y: 782, value: '简化视图：真实层号 0–12，59 个模块', size: 11.5, color: MUTED, anchor: 'end' }))
+  parts.push(text({ x: 1170, y: 782, value: 'Simplified view: actual layers 0–12, 59 modules', size: 11.5, color: MUTED, anchor: 'end' }))
   return svg(w, h, parts.join('\n'))
 }
 
@@ -291,14 +291,14 @@ function writePath() {
   const h = 640
   const parts = []
   const steps = [
-    { n: 1, title: '解析绑定', sub: 'mode: show', x: 55, y: 60 },
-    { n: 2, title: '取整仓锁', sub: '超时 15 秒', x: 340, y: 60 },
-    { n: 3, title: '快照旧字节', sub: '写入 .history/', x: 625, y: 60 },
-    { n: 4, title: '预检并计算', sub: '读取、哈希、最终字节', x: 910, y: 60 },
-    { n: 5, title: '发布新字节', sub: 'link / rename', x: 910, y: 285 },
-    { n: 6, title: '写回执', sub: '提交点 steps.receipted', x: 625, y: 285 },
-    { n: 7, title: '通知索引', sub: '失败不回滚提交', x: 340, y: 285 },
-    { n: 8, title: '释放锁', sub: '事务结束', x: 55, y: 285 },
+    { n: 1, title: 'Resolve binding', sub: 'mode: show', x: 55, y: 60 },
+    { n: 2, title: 'Acquire vault lock', sub: '15 s timeout', x: 340, y: 60 },
+    { n: 3, title: 'Snapshot old bytes', sub: 'Write to .history/', x: 625, y: 60 },
+    { n: 4, title: 'Preflight and compute', sub: 'Read, hash, final bytes', x: 910, y: 60 },
+    { n: 5, title: 'Publish new bytes', sub: 'link / rename', x: 910, y: 285 },
+    { n: 6, title: 'Write receipt', sub: 'Commit point: steps.receipted', x: 625, y: 285 },
+    { n: 7, title: 'Notify index', sub: 'Failure does not roll back', x: 340, y: 285 },
+    { n: 8, title: 'Release lock', sub: 'End of transaction', x: 55, y: 285 },
   ]
   for (const step of steps) {
     parts.push(box({ x: step.x, y: step.y, w: 235, h: 92, title: step.title, sub: [step.sub], fill: WHITE, align: 'top', titleSize: 14, subSize: 11.5 }))
@@ -312,11 +312,11 @@ function writePath() {
   parts.push(arrow({ points: [[625, 331], [575, 331]] }))
   parts.push(arrow({ points: [[340, 331], [290, 331]] }))
 
-  parts.push(text({ x: 55, y: 430, value: '失败分支', size: 13, weight: 650, color: MUTED }))
-  parts.push(box({ x: 55, y: 448, w: 340, h: 92, title: '提交点之前', sub: ['回滚已发布目标', '外部编辑则转人工'], fill: WARM, stroke: WARM_BORDER, titleSize: 13, subSize: 11.5 }))
-  parts.push(box({ x: 430, y: 448, w: 340, h: 92, title: '提交点之后', sub: ['索引失败只记录', 'vault 写入已生效'], fill: SURFACE, titleSize: 13, subSize: 11.5 }))
-  parts.push(box({ x: 805, y: 448, w: 340, h: 92, title: '崩溃恢复', sub: ['下次写入前运行', '按清单状态前进或回退'], fill: SURFACE, titleSize: 13, subSize: 11.5 }))
-  parts.push(text({ x: 55, y: 585, value: '提交点 = 回执写入。它是全有或全无的分界。', size: 12.5, color: MUTED }))
+  parts.push(text({ x: 55, y: 430, value: 'Failure branches', size: 13, weight: 650, color: MUTED }))
+  parts.push(box({ x: 55, y: 448, w: 340, h: 92, title: 'Before commit point', sub: ['Roll back published target', 'External edit: hand to a human'], fill: WARM, stroke: WARM_BORDER, titleSize: 13, subSize: 11.5 }))
+  parts.push(box({ x: 430, y: 448, w: 340, h: 92, title: 'After commit point', sub: ['Index failure is only logged', 'vault write already applied'], fill: SURFACE, titleSize: 13, subSize: 11.5 }))
+  parts.push(box({ x: 805, y: 448, w: 340, h: 92, title: 'Crash recovery', sub: ['Runs before the next write', 'Advance or roll back per manifest state'], fill: SURFACE, titleSize: 13, subSize: 11.5 }))
+  parts.push(text({ x: 55, y: 585, value: 'Commit point = receipt write. It is the all-or-nothing boundary.', size: 12.5, color: MUTED }))
   return svg(w, h, parts.join('\n'))
 }
 
@@ -328,12 +328,12 @@ function troubleshoot() {
   const h = 720
   const parts = []
   const rows = [
-    ['mem_* 工具存在吗？', '查 --dump-config；重启宿主；新建会话'],
-    ['项目已绑定吗？', '看 reason：bind / 新会话 / 报告'],
-    ['简报正常吗？', '查 injectBrief；hot status；预算'],
-    ['检索正常吗？', '查 index 状态；rebuild；scope'],
-    ['写入正常吗？', '按拒绝码处理（见 09 第五节）'],
-    ['蒸馏 / 整理正常吗？', '查 autoCapture；dryRun；jobs；路由'],
+    ['Do mem_* tools exist?', 'Check --dump-config; restart host; new session'],
+    ['Is the project bound?', 'Check reason: bind / new session / report'],
+    ['Is the brief working?', 'Check injectBrief; hot status; budget'],
+    ['Is retrieval working?', 'Check index status; rebuild; scope'],
+    ['Are writes working?', 'Follow rejection codes (see 09, section 5)'],
+    ['Are distillation / curation working?', 'Check autoCapture; dryRun; jobs; routing'],
   ]
   const startY = 60
   const gap = 92
@@ -342,17 +342,17 @@ function troubleshoot() {
     parts.push(box({ x: 350, y, w: 330, h: 62, title: question, fill: ACCENT_BG, stroke: ACCENT, titleSize: 13.5 }))
     parts.push(circle({ x: 320, y: y + 31, r: 15, n: i + 1, size: 12 }))
     parts.push(arrow({ points: [[680, y + 31], [800, y + 31]] }))
-    parts.push(label({ x: 740, y: y + 22, value: '否', size: 11, bg: WHITE }))
+    parts.push(label({ x: 740, y: y + 22, value: 'No', size: 11, bg: WHITE }))
     parts.push(box({ x: 800, y, w: 340, h: 62, title: answer, fill: WHITE, titleSize: 12.5 }))
     if (i < rows.length - 1) {
       parts.push(arrow({ points: [[515, y + 62], [515, y + gap]] }))
-      parts.push(label({ x: 528, y: y + 76, value: '是', size: 10.5, anchor: 'start', bg: WHITE }))
+      parts.push(label({ x: 528, y: y + 76, value: 'Yes', size: 10.5, anchor: 'start', bg: WHITE }))
     }
   })
   const last = startY + (rows.length - 1) * gap
   parts.push(arrow({ points: [[515, last + 62], [515, last + 96]] }))
-  parts.push(box({ x: 350, y: last + 96, w: 790, h: 62, title: '都正常：mem_admin(action="diagnostics") → 生成报告', fill: SURFACE, titleSize: 13 }))
-  parts.push(text({ x: 50, y: 700, value: '每一步的“否”都给出一个可执行动作；不要在未确认绑定时改索引或热层。', size: 12, color: MUTED }))
+  parts.push(box({ x: 350, y: last + 96, w: 790, h: 62, title: 'All good: mem_admin(action="diagnostics") → generate report', fill: SURFACE, titleSize: 13 }))
+  parts.push(text({ x: 50, y: 700, value: 'Each "No" gives an executable action; do not change the index or hot layer before confirming the binding.', size: 12, color: MUTED }))
   return svg(w, h, parts.join('\n'))
 }
 
@@ -363,27 +363,27 @@ function jobStates() {
   const w = 1200
   const h = 540
   const parts = []
-  parts.push(box({ x: 50, y: 90, w: 170, h: 70, title: '回合完成', sub: ['turn/end'], fill: WARM, stroke: WARM_BORDER, titleSize: 13.5, subSize: 11.5 }))
-  parts.push(box({ x: 280, y: 90, w: 190, h: 70, title: 'pending', sub: ['等待空闲窗口'], titleSize: 14 }))
-  parts.push(box({ x: 550, y: 90, w: 190, h: 70, title: 'distilling', sub: ['调用模型'], titleSize: 14 }))
-  parts.push(box({ x: 820, y: 90, w: 210, h: 70, title: '完成（applied）', sub: ['校验通过并写入'], titleSize: 13.5 }))
+  parts.push(box({ x: 50, y: 90, w: 170, h: 70, title: 'Turn complete', sub: ['turn/end'], fill: WARM, stroke: WARM_BORDER, titleSize: 13.5, subSize: 11.5 }))
+  parts.push(box({ x: 280, y: 90, w: 190, h: 70, title: 'pending', sub: ['Wait for idle window'], titleSize: 14 }))
+  parts.push(box({ x: 550, y: 90, w: 190, h: 70, title: 'distilling', sub: ['Call model'], titleSize: 14 }))
+  parts.push(box({ x: 820, y: 90, w: 210, h: 70, title: 'Done (applied)', sub: ['Validated and written'], titleSize: 13.5 }))
 
   parts.push(arrow({ points: [[220, 125], [280, 125]] }))
-  parts.push(label({ x: 250, y: 115, value: '捕获', size: 10.5 }))
+  parts.push(label({ x: 250, y: 115, value: 'Capture', size: 10.5 }))
   parts.push(arrow({ points: [[470, 125], [550, 125]] }))
-  parts.push(label({ x: 510, y: 115, value: '空闲 90 秒', size: 10.5 }))
+  parts.push(label({ x: 510, y: 115, value: 'Idle 90 s', size: 10.5 }))
   parts.push(arrow({ points: [[740, 125], [820, 125]] }))
-  parts.push(label({ x: 780, y: 115, value: '校验通过', size: 10.5 }))
+  parts.push(label({ x: 780, y: 115, value: 'Validated', size: 10.5 }))
 
-  parts.push(box({ x: 400, y: 310, w: 220, h: 86, title: 'deferred', sub: ['无路由 / 无绑定', '每个空闲窗口重试'], titleSize: 13.5 }))
-  parts.push(box({ x: 740, y: 310, w: 220, h: 86, title: 'failed', sub: ['达到 maxRetries', '终态；可显式 retry'], titleSize: 13.5 }))
+  parts.push(box({ x: 400, y: 310, w: 220, h: 86, title: 'deferred', sub: ['No route / no binding', 'Retry each idle window'], titleSize: 13.5 }))
+  parts.push(box({ x: 740, y: 310, w: 220, h: 86, title: 'failed', sub: ['Reached maxRetries', 'Terminal; explicit retry only'], titleSize: 13.5 }))
 
   parts.push(arrow({ points: [[590, 160], [510, 310]] }))
-  parts.push(label({ x: 520, y: 238, value: '无路由 / 无绑定', size: 10.5, anchor: 'end' }))
+  parts.push(label({ x: 520, y: 238, value: 'No route / no binding', size: 10.5, anchor: 'end' }))
   parts.push(arrow({ points: [[700, 160], [800, 310]] }))
-  parts.push(label({ x: 780, y: 238, value: '达到上限', size: 10.5, anchor: 'start' }))
+  parts.push(label({ x: 780, y: 238, value: 'Max attempts', size: 10.5, anchor: 'start' }))
 
-  parts.push(text({ x: 50, y: 470, value: 'pending / deferred 不是失败；failed 是终态，只能显式重试。', size: 12, color: MUTED }))
+  parts.push(text({ x: 50, y: 470, value: 'pending / deferred are not failures; failed is terminal and needs an explicit retry.', size: 12, color: MUTED }))
   return svg(w, h, parts.join('\n'))
 }
 
@@ -400,15 +400,15 @@ function readingPath() {
   for (let m = 0; m <= 60; m += 10) {
     parts.push(`<line x1="${xFor(m)}" y1="${axisY - 5}" x2="${xFor(m)}" y2="${axisY + 5}" stroke="${BORDER}" stroke-width="1.2"/>`)
   }
-  parts.push(text({ x: 80, y: axisY + 22, value: '0 分钟', size: 11, color: MUTED, anchor: 'middle' }))
-  parts.push(text({ x: 1120, y: axisY + 22, value: '60 分钟', size: 11, color: MUTED, anchor: 'middle' }))
+  parts.push(text({ x: 80, y: axisY + 22, value: '0 min', size: 11, color: MUTED, anchor: 'middle' }))
+  parts.push(text({ x: 1120, y: axisY + 22, value: '60 min', size: 11, color: MUTED, anchor: 'middle' }))
 
   const stations = [
-    { at: 2.5, title: '本页', sub: '判断与路线', up: true },
-    { at: 10, title: '01 项目是什么', sub: '定位、边界', up: false },
-    { at: 25, title: '02 快速开始', sub: '安装、第一条记忆', up: true },
-    { at: 42.5, title: '03 + 05', sub: '概念、会话', up: false },
-    { at: 55, title: '09 + 12', sub: '排障、术语', up: true },
+    { at: 2.5, title: 'This page', sub: 'Orientation and path', up: true },
+    { at: 10, title: '01 What is the project', sub: 'Scope and boundaries', up: false },
+    { at: 25, title: '02 Quick start', sub: 'Install and first memory', up: true },
+    { at: 42.5, title: '03 + 05', sub: 'Concepts, sessions', up: false },
+    { at: 55, title: '09 + 12', sub: 'Troubleshooting, glossary', up: true },
   ]
   for (const s of stations) {
     const x = xFor(s.at)
@@ -417,7 +417,7 @@ function readingPath() {
     parts.push(box({ x: x - 90, y: boxY, w: 180, h: 78, title: s.title, sub: [s.sub], fill: s.up ? ACCENT_BG : WHITE, stroke: s.up ? ACCENT : BORDER, titleSize: 13, subSize: 11 }))
     parts.push(arrow({ points: s.up ? [[x, boxY + 78], [x, axisY - 7]] : [[x, axisY + 7], [x, boxY]], marker: false }))
   }
-  parts.push(text({ x: 50, y: 360, value: '一小时只需要这条主线；04、06、07、08、10、11 按需查阅。', size: 12, color: MUTED }))
+  parts.push(text({ x: 50, y: 360, value: 'One hour along this spine; read 04, 06, 07, 08, 10 and 11 as needed.', size: 12, color: MUTED }))
   return svg(w, h, parts.join('\n'))
 }
 

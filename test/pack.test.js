@@ -413,7 +413,7 @@ test('a missing required asset is named, and its reason with it', () => {
   )
   assert.equal(problems.length, 1)
   assert.match(problems[0], /package\/README\.zh\.md/)
-  assert.match(problems[0], /Chinese half/)
+  assert.match(problems[0], /second documentation file/)
 })
 
 test('the contract is a set of lib modules, not a frozen count', () => {

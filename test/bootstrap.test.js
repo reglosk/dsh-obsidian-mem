@@ -300,7 +300,7 @@ test('the first run creates every §5.1 directory and MOC and registers the proj
       remote: '',
     },
   ])
-  assert.ok(body.includes('| projectId | hub 相对路径 | displayName | remote |'))
+  assert.ok(body.includes('| projectId | hub relative path | displayName | remote |'))
 
   // every index.md is a parseable hub MOC in the closed property vocabulary
   for (const dir of ['', ...MOC_DIRS.map((name) => `${name}/`)]) {
@@ -451,15 +451,15 @@ test('_meta/user.md is created once from a template and never rewritten (R21)', 
   // examples are comments — `brief.js` strips comments per line — and a section
   // the user never fills in contributes no label either.
   for (const heading of [
-    '## 技术与框架偏好',
-    '## 常用技能与工具',
-    '## 惯用方法（按问题类型）',
-    '## 产出与沟通偏好',
-    '## 禁忌',
+    '## Technical and framework preferences',
+    '## Common skills and tools',
+    '## Habitual methods (by problem type)',
+    '## Output and communication preferences',
+    '## Taboos',
   ]) {
     assert.ok(template.includes(heading), `${heading} is asked for`)
   }
-  assert.ok(/<!-- 例：- /u.test(template), 'the examples are comments')
+  assert.ok(/<!-- Example: - /u.test(template), 'the examples are comments')
   assert.ok(!/^\s*[-*+]\s/mu.test(template), 'the template carries no active bullet')
   const created = await lstat(join(vault, '_meta', 'user.md'))
 
@@ -494,7 +494,7 @@ test('the generated region carries the fixed four columns and escapes a `|` in a
   const text = await registryText(vault)
   const { declaredHash, body } = registryRegion(text)
 
-  assert.equal(body.split('\n')[0], '| projectId | hub 相对路径 | displayName | remote |')
+  assert.equal(body.split('\n')[0], '| projectId | hub relative path | displayName | remote |')
   assert.equal(declaredHash, sha256(body))
 
   const hub = binding.relativeDir

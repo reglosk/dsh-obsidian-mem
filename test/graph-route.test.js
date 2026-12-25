@@ -127,7 +127,7 @@ test('graph route serves only same-origin requests for a live session', async (t
   assert.equal(graph.body.value.nodes[0].id, 'project')
   assert.equal(calls[0].projectId, 'project-one')
   assert.equal(calls[0].cwd, '/work/demo')
-  // 图谱 draws every node in scope, so the route may not pass a cap. Asserted on the
+  // The graph draws every node in scope, so the route may not pass a cap. Asserted on the
   // options the index actually received, not on the source text: a limit added here
   // would silently hide nodes again and the reply would still be a valid one.
   assert.deepEqual(asked, [{ scope: 'project' }], 'the route asks for the whole graph')

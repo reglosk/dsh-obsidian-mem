@@ -220,7 +220,7 @@ test('overview composes the cards and never asks for a write action', async (t) 
   assert.equal(value.project.vault.basename, 'knowledge')
   assert.equal(value.project.vault.display, '~/Documents/knowledge')
   assert.equal(value.counts.notes, 5)
-  // The 构成 Sankey's joint type×status links ride the wire untouched: the route
+  // The Composition Sankey's joint type×status links ride the wire untouched: the route
   // is a projection, never a second place that could re-derive the joint counts.
   assert.deepEqual(value.counts.flow, [{ type: 'decision', status: 'active', n: 5 }])
   assert.equal(value.health.state, 'ready')
@@ -266,7 +266,7 @@ test('an unbound project answers a 200 state with the refusal reason, but search
   const health = await h.post({ sessionId: SESSION, action: 'health' })
   assert.equal(health.status, 200)
   assert.equal(health.body.value.health, null)
-  // 健康 answers the same unbound identity 概览 does, so switching tabs never
+  // Health answers the same unbound identity Overview does, so switching tabs never
   // changes what the header says the project is.
   assert.deepEqual(health.body.value.project, { state: 'unbound', reason: 'no-pointer' })
   const projectSearch = await h.post({
@@ -439,7 +439,7 @@ test('a status filter is applied before hasMore is decided', async (t) => {
   assert.equal(searchArgs.limit, 5, 'the exact predicate is applied before the requested page cap')
   assert.equal(searchArgs.filters.status, 'provisional')
   assert.equal(result.body.value.hits.length, 0)
-  // A full page with zero matching rows is NOT "more": the 显示更多 button would
+  // A full page with zero matching rows is NOT "more": the Show more button would
   // re-request the same page and yield nothing. `candidatesScored` counts rows
   // the filter may reject, so it cannot promise more matches.
   assert.equal(result.body.value.hasMore, false, 'no matching row means no more to show')
@@ -566,7 +566,7 @@ test('overview trims its lists to stay inside the 20 KB ceiling', async (t) => {
 })
 
 // ---------------------------------------------------------------------------
-// Task 2: the 概览 chart aggregates (activity + tag frequencies)
+// Task 2: the Overview chart aggregates (activity + tag frequencies)
 // ---------------------------------------------------------------------------
 
 /** The local calendar days a window of `days` covers, oldest first. */
@@ -731,7 +731,7 @@ test('an index build without the joint flow still answers overview', async (t) =
   // The panel asset and the host plugin upgrade independently. An older index
   // build returns the two margins without the joint counts; the route must pass
   // the absence through (the view then falls back to its bar) instead of failing
-  // the whole 概览 read or inventing a flow.
+  // the whole Overview read or inventing a flow.
   const base = stubServices()
   const h = await harness(t, {
     services: {
@@ -763,7 +763,7 @@ test('an index build without the joint flow still answers overview', async (t) =
 })
 test('an index build without the chart aggregates still answers overview', async (t) => {
   // The panel asset and the host plugin upgrade independently, so a missing
-  // aggregate must read as "no chart" rather than fail the whole 概览 read.
+  // aggregate must read as "no chart" rather than fail the whole Overview read.
   const h = await harness(t, { services: stubServices().services })
   const result = await h.post({ sessionId: SESSION, action: 'overview' })
   assert.equal(result.status, 200)
@@ -1193,7 +1193,7 @@ test('a real-shaped dense year fits the 20 KB ceiling without trimming', async (
 })
 
 // ---------------------------------------------------------------------------
-// 最近变化: a day-diverse sample instead of a flat newest-8 page
+// Recent changes: a day-diverse sample instead of a flat newest-8 page
 // ---------------------------------------------------------------------------
 
 /** A row as `index.recent` answers it; the index is newest first by file mtime. */
@@ -1250,7 +1250,7 @@ async function recentRead(t, rows) {
   return { calls, result }
 }
 
-test('最近变化 samples up to two notes per day across the newest four days', async (t) => {
+test('Recent changes samples up to two notes per day across the newest four days', async (t) => {
   // Live 2026-10-31: the overview's eight recent rows were ALL updated that day
   // (the digest reported 45 notes created in the last day), so a flat newest-8
   // window could only ever draw one day group. The route scans a wide INTERNAL
@@ -1307,7 +1307,7 @@ test('a busy single day is bounded to two rows instead of a flat newest-8', asyn
 })
 
 test('rows without an updated day form a final unknown bucket with the same cap', async (t) => {
-  // The timeline renders undated rows as a final 未知 group; the route keeps them
+  // The timeline renders undated rows as a final Unknown group; the route keeps them
   // as one bucket (at most two rows) and never lets them displace a dated day.
   const rows = [
     recentView(null, 0),
@@ -2106,9 +2106,9 @@ test('overview and health carry capabilities and the bounded failed-job list', a
   assert.equal(health.status, 200)
   assert.deepEqual(health.body.value.capabilities, expected)
   assert.deepEqual(health.body.value.queue.failedJobs, listed)
-  // The health payload carries the same project identity 概览 does: the shell's
-  // masthead reads it from whichever view reported last, so a 健康 read that
-  // omitted it would relabel the header "项目记忆" the moment the user switched
+  // The health payload carries the same project identity Overview does: the shell's
+  // masthead reads it from whichever view reported last, so a Health read that
+  // omitted it would relabel the header "Project memory" the moment the user switched
   // tabs. Both actions answer one identity shape.
   assert.deepEqual(health.body.value.project, overview.body.value.project)
   assert.equal(health.body.value.project.state, 'bound')
@@ -2144,7 +2144,7 @@ test('a retry preview issues a token and the confirm revives exactly once', asyn
   assert.equal(value.preview.confirmLabel.length > 0, true)
   assert.equal(Array.isArray(value.preview.facts), true)
   assert.equal(Array.isArray(value.preview.effects), true)
-  assert.equal(value.preview.facts.find((fact) => fact.label === '任务').value, JOB_ID)
+  assert.equal(value.preview.facts.find((fact) => fact.label === 'Job').value, JOB_ID)
   assert.match(value.preview.warning, /DSH/u)
   assert.match(value.preview.warning, /Codex/u)
   assert.equal(stub.calls.retries, 0, 'the preview wrote nothing')
@@ -2343,7 +2343,7 @@ test('compact-hot and refresh-digest preview, confirm and replay over the wire',
   assert.equal(hotPreview.status, 200)
   assert.equal(stub.state.compacted, false)
   assert.equal(
-    hotPreview.body.value.preview.facts.some((fact) => fact.label === '使用'),
+    hotPreview.body.value.preview.facts.some((fact) => fact.label === 'Used'),
     true,
   )
   const hotConfirm = await h.post(
@@ -2383,7 +2383,7 @@ test('compact-hot and refresh-digest preview, confirm and replay over the wire',
   assert.equal(stub.calls.refreshes, 1)
 })
 
-test('a preview locale comes from the body or Accept-Language and defaults to Chinese', async (t) => {
+test('a preview locale comes from the body or Accept-Language and defaults to English', async (t) => {
   const stub = mutationStubServices()
   const h = await harness(t, { services: stub.services })
 
@@ -2415,16 +2415,16 @@ test('a preview locale comes from the body or Accept-Language and defaults to Ch
   assert.equal(headerOnly.status, 200)
   assert.equal(headerOnly.body.value.preview.title, 'Compact hot zone')
 
-  // Neither stays on the Chinese source copy, which is the pre-i18n behaviour.
-  // Node's fetch sends "accept-language: *" by default; the route drops a
+  // With neither a body locale nor a supported header, the answer uses the English
+  // default. Node's fetch sends "accept-language: *" by default; the route drops a
   // wildcard-only header instead of reading it as a request for English.
-  const chinese = await h.post(
+  const fallback = await h.post(
     { sessionId: SESSION, action: 'preview', mutation: 'retry-job', args: { jobId: JOB_ID } },
     ORIGIN_HEADER(h),
   )
-  assert.equal(chinese.status, 200)
-  assert.equal(chinese.body.value.preview.title, '重新排队失败任务')
-  assert.equal(chinese.body.value.preview.facts.find((fact) => fact.label === '任务').value, JOB_ID)
+  assert.equal(fallback.status, 200)
+  assert.equal(fallback.body.value.preview.title, 'Retry failed job')
+  assert.equal(fallback.body.value.preview.facts.find((fact) => fact.label === 'Job').value, JOB_ID)
 
   // An explicit Chinese body locale also wins over an English header.
   const explicitZh = await h.post(
@@ -2511,7 +2511,7 @@ test('mutation preconditions keep their coded status over the wire', async (t) =
 })
 
 // ---------------------------------------------------------------------------
-// Task 2 (review panel): the bounded 健康 review card and the review mutations
+// Task 2 (review panel): the bounded Health review card and the review mutations
 // ---------------------------------------------------------------------------
 
 /** The proposal id shape the transport accepts (64 lowercase hex characters). */
@@ -2662,7 +2662,7 @@ test('health carries the bounded review queue card', async (t) => {
     [BOUND],
     'reviewQueue is called binding-first, exactly as the frozen contract says',
   )
-  // 概览 keeps its shape: only 健康 carries the review card.
+  // Overview keeps its shape: only Health carries the review card.
   const overview = await h.post({ sessionId: SESSION, action: 'overview' })
   assert.equal('review' in overview.body.value, false)
 })
@@ -2691,7 +2691,7 @@ test('an older host, a failed queue and an unbound project all answer one empty 
   assert.equal(olderHealth.status, 200)
   assert.deepEqual(olderHealth.body.value.review, EMPTY_REVIEW_CARD)
 
-  // A queue read that throws must not cost the whole 健康 read.
+  // A queue read that throws must not cost the whole Health read.
   const broken = {
     ...stubServices().services,
     async reviewQueue() {
@@ -2843,12 +2843,12 @@ test('the review mutations preview bounded Markdown and decide once over the wir
   assert.deepEqual(Object.keys(value).sort(), ['expiresAt', 'mutation', 'preview', 'token'])
   assert.equal(value.mutation, 'apply-proposal')
   assert.match(value.token, /^[A-Za-z0-9_-]{40,}$/u)
-  assert.equal(value.preview.title, '批准候补记忆')
-  assert.equal(value.preview.confirmLabel, '批准')
+  assert.equal(value.preview.title, 'Approve candidate memory')
+  assert.equal(value.preview.confirmLabel, 'Approve')
   assert.equal(Array.isArray(value.preview.facts), true)
   assert.equal(Array.isArray(value.preview.effects), true)
   assert.match(value.preview.markdown, /^# Panel review candidate\n/u)
-  assert.match(value.preview.markdown, /## 候选正文\n\nThe candidate body\./u)
+  assert.match(value.preview.markdown, /## Candidate body\n\nThe candidate body\./u)
   assert.ok(
     preview.bytes <= 8 * 1024,
     'the preview answer fits its 8 KiB ceiling: ' + preview.bytes,
@@ -2941,7 +2941,7 @@ test('review refusals keep their coded status over the wire, including the 404',
     ORIGIN_HEADER(reviewHarness),
   )
   assert.equal(dismissal.status, 200)
-  assert.match(dismissal.body.value.preview.markdown, /只读发现/u)
+  assert.match(dismissal.body.value.preview.markdown, /read-only finding/u)
   const dismissalConfirm = await reviewHarness.post(
     { sessionId: SESSION, action: 'confirm', token: dismissal.body.value.token },
     ORIGIN_HEADER(reviewHarness),

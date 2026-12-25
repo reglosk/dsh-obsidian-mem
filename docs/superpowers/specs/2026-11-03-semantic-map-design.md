@@ -24,9 +24,9 @@
 Two quotations fix the scope (both are the user's own words from the 2026-11-03
 section):
 
-> 我想在当前的可视化界面里加入对 embedding 部分的可视化，但是我现在没有一个很好的方案可以展示出来。并且在调用记忆的时候，用户可以直观地看到，是如何通过 embedding 点来改善原有的纯文本搜索记忆的。
+> I'd like to add embedding visualization to the current visual UI, but I don't have a good design for it yet. And when memory is called, the user should be able to see directly how embedding points improve the existing plain-text memory search.
 
-> 我想说如果做了语义地图，那原先的 Obsidian 知识图谱图咋办
+> I want to ask: if we build a semantic map, what happens to the existing Obsidian knowledge graph?
 
 The first sentence names the deliverable (a visualization of the embedding space and
 of how it changes recall); the second names the constraint that shapes it (the existing
@@ -95,7 +95,7 @@ N1. No change to retrieval ranking, fusion weights, gate constants, tool output,
     diagnostic events, or the panel's lexical search surface. This spec only observes.
 N2. No automatic `[[wikilink]]` writing, no link suggestion persistence. "Should link"
     is a read-only hint in the inspector.
-N3. No kNN force-directed semantic layout (the alternative "乙" in section 3.4), no
+N3. No kNN force-directed semantic layout (the alternative "B" in section 3.4), no
     UMAP/t-SNE, no new projection dependency.
 N4. No cross-process or cross-session history: closing the process discards all traces.
 N5. No new sidebar tab. The graph tab keeps its three-view tab literal; search stays
@@ -105,26 +105,26 @@ N6. No route that triggers `warm()`/`sync()` — reads must not write the embedd
 
 ## 3. Decisions (brainstorming session, 2026-11-03)
 
-D1. **Coexistence**: one graph, a layout switch (user choice "A. 同一张图，加「布局」
-   切换"). Default remains the link layout; semantic is a second layout, not a second
+D1. **Coexistence**: one graph, a layout switch (user choice "A. one graph, with a
+    Layout switch"). Default remains the link layout; semantic is a second layout, not a second
     tab. Rationale in 1.4.
 D2. **Trigger**: live capture plus manual replay on the same renderer (user choice
-    "C. 实时捕获 + 同一渲染器的手动复现"). One code path for both is what makes the
+    "C. live capture + manual replay on the same renderer"). One code path for both is what makes the
     replay trustworthy; two implementations would drift.
-D3. **Privacy**: keep the full replay data in process memory (user choice "A. 内存内
-   保留完整回放数据"), bounded at 20 traces per session and 64 sessions. No disk, no
+D3. **Privacy**: keep the full replay data in process memory (user choice "A. keep the
+    full replay data in process memory"), bounded at 20 traces per session and 64 sessions. No disk, no
    vault, no diagnostic journal. This deliberately extends the privacy-safe diagnostics
    stance to a channel that dies with the process.
-D4. **Projection**: PCA to 2-D, deterministic and cacheable (user choice "甲. 投影星
-   图"). Alternatives considered and rejected for phase 1:
-    - "乙. 语义簇图": server top-k≈6 neighbour edges + client force layout. Best cluster
+D4. **Projection**: PCA to 2-D, deterministic and cacheable (user choice "A. projection
+    star map"). Alternatives considered and rejected for phase 1:
+    - "B. semantic cluster graph": server top-k≈6 neighbour edges + client force layout. Best cluster
       shape, but non-deterministic coordinates, a new kNN precompute/cache, a query
       point approximated by a neighbour centroid, and a harder test story.
-    - "丙. 不换布局的语义叠加": keep the link layout and overlay semantic edges only.
+    - "C. semantic overlay without switching layouts": keep the link layout and overlay semantic edges only.
       Cheapest, but no point-cloud sense of space.
-    If phase 1's point cloud proves hard to read, phase 2 adds 乙's kNN edges as a
+    If phase 1's point cloud proves hard to read, phase 2 adds B's kNN edges as a
     second layer inside the semantic layout rather than replacing coordinates.
-D5. **Visual baseline**: "对齐 Obsidian 知识图谱的那种极简分子" (user correction,
+D5. **Visual baseline**: "align with the minimalist molecule look of the Obsidian knowledge graph" (user correction,
     2026-11-03). Small filled dots, thin subdued edges, labels by zoom threshold, no
     permanent decoration; emphasis (halo/sweep/ring) exists only during a recall; the
     explanation card is low-saturation and token-only. This is a hard constraint on the
@@ -285,8 +285,8 @@ route test that walks `from` imports transitively covers its reachability.
 
 ### 4.7 Interaction
 
-**Layout switch.** A "布局 / Layout" control in the graph controls: 链接 (default) and
-语义. Semantic is disabled with a reachable reason while the map is
+**Layout switch.** A "Layout" control in the graph controls: Links (default) and
+Semantic. Semantic is disabled with a reachable reason while the map is
 warming/unavailable/degenerate; a stored semantic preference falls back to link and
 switches automatically once the map is ready. Switching to semantic interpolates the
 nodes from their current positions; switching back hands the current coordinates to the
@@ -294,7 +294,7 @@ force worker. Filters, colour groups, scope and search apply unchanged; scope=pr
 only hides non-project nodes, it does not re-project.
 
 **Recall overlay (semantic layout).** The projected query point (hollow double ring,
-"查询/query" label); lexical hits marked with a square ring; dense-only hits with a
+"query" label); lexical hits marked with a square ring; dense-only hits with a
 dashed outer ring and a small satellite dot; fused top-3 with numbered badges; up to
 `DENSE_LINE_MAX = 12` thin query→hit lines whose width/alpha follow cosine; no lines for
 lexical hits (keeps the cloud quiet). Emphasis animates in over `OVERLAY_DURATION_MS =
@@ -304,8 +304,8 @@ falls outside the current viewport. A live recall and a manual replay use the sa
 painter and the same trace shape.
 
 **Link layout.** Existing `graph-recall` cues are untouched. A non-blocking pill
-("新召回 · 查看解释 / New recall · explain") appears; opening it shows the card, which
-offers "切到语义布局定位 / locate in semantic layout" instead of forcing a layout
+("New recall · explain") appears; opening it shows the card, which
+offers "locate in semantic layout" instead of forcing a layout
 switch.
 
 **Explanation card.** Bottom overlay, collapsed to a one-line status bar by default,
@@ -318,13 +318,13 @@ their `lexicalRank`) — a list of dense-only additions (title, cosine, locate),
 status area driven by this state machine (pure function + copy table, DOM only mounts
 it): `idle`, `replaying`, `hybrid`, `guard`, `warming`,
 `provider-disabled`, `provider-error`, `map-unavailable`, `route-error`. Every state
-says *why* the embedding did or did not participate. The replay field ("复现 /
-Replay") sits at the bottom of the card and posts `explain`; it does not touch the
-search view's box. One line states the privacy rule: "仅本机内存，进程退出即清除 /
-Memory only; cleared when the process exits".
+says *why* the embedding did or did not participate. The replay field ("Replay")
+sits at the bottom of the card and posts `explain`; it does not touch the
+search view's box. One line states the privacy rule: "Memory only; cleared when
+the process exits".
 
 **Semantic neighbours.** Selecting a node opens the neighbour view: top 8 cosine
-neighbours, each marked 已链接/未链接 from the loaded edges; unlinked entries can be
+neighbours, each marked linked/unlinked from the loaded edges; unlinked entries can be
 located in the graph. An optional `semanticEdges` toggle draws dotted lines to unlinked
 neighbours of the selected/hovered node (default off). Read-only: nothing is written.
 
@@ -472,7 +472,7 @@ comment asks.
 
 ## Appendix B — card copy (zh / en)
 
-| key | 中文 | English |
+| key | Chinese | English |
 |---|---|---|
 | layout | 布局 | Layout |
 | layout.link | 链接 | Links |

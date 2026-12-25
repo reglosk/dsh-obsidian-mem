@@ -2,7 +2,7 @@
 
 - Status: frozen 2026-11-02; implemented 2026-11-03 (see docs/validation/retrieval-hybrid-2026-11-02.md)
 - Owner: lead
-- Supersedes: ADR-53 / ADR-80 / Conventions 无向量 hard constraint (needs an explicit supersede record; this spec changes the read path only when the user opts in)
+- Supersedes: ADR-53 / ADR-80 / Conventions no-vector hard constraint (needs an explicit supersede record; this spec changes the read path only when the user opts in)
 - Evidence: research/litreview/00-memory-framework-diagnosis-and-roadmap-2026-11.md, research/litreview/eval/baseline-2026-11-02.md, research/litreview/eval/replay-2026-11-02.json, /tmp/embtest (experiment scripts, not shipped)
 
 ## 1. Problem and evidence

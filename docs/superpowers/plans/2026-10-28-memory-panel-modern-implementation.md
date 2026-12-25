@@ -50,7 +50,7 @@ ARIA repair. Re-pin the shell static tests in `panel-client.test.js`; move the f
 tests out of `panel-ui.test.js` (they live in `panel-client.test.js` from now on). Graph view body
 untouched.
 
-## Task 4 — views: one search status source, then the modern 概览/检索/健康 (implementer `view-dev`)
+## Task 4 — views: one search status source, then the modern Overview / Search / Health (implementer `view-dev`)
 
 **Blocked by:** Task 3 (needs the class contract in `client.js`).
 **Files:** `lib/memory-panel.js`, `test/panel-ui.test.js`, `test/memory-panel-behavior.test.js`,

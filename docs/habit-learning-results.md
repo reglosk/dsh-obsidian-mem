@@ -1,64 +1,63 @@
-# 用户习惯学习 — Task 0 阈值标定结果（真实数据）
+# User habit learning — Task 0 threshold calibration results (real data)
 
-**日期：** 2026-10-11
-**性质：** 真实日志回放记录。**结论是负面的：本次标定否证了设计草案 §4.1 的核心机制。**
-**数据：** 本机 `~/.dsh/sessions/` 全部 `session.v4.jsonl.zstd`，**只读**回放。
-**探针：** `scratch/habit-calibration/{calibrate,discriminate,cross-project,span,choice,intervals,whose,user-words}.cjs`（git-ignored，不进包）
+**Date:** 2026-10-11
+**Nature:** A replay record of real logs. **The conclusion is negative: this calibration falsified the core mechanism in design draft §4.1.**
+**Data:** All `session.v4.jsonl.zstd` under this machine's `~/.dsh/sessions/`, replayed **read-only**.
+**Probe:** `scratch/habit-calibration/{calibrate,discriminate,cross-project,span,choice,intervals,whose,user-words}.cjs` (git-ignored, not shipped in the package)
 
 ---
 
-## 0. 结论（先说结果）
+## 0. Conclusion (results first)
 
-| 设计草案的假设 | 实测结果 | 判定 |
+| Hypothesis in the design draft | Measured result | Verdict |
 |---|---|---|
-| §4.1 从工具调用抽取 `toolchain:`/`ecosystem:`/`workflow:` 信号 | 可抽取，341 个不同信号 | ✅ 技术上成立 |
-| §3.2 `promoteAfter = 3` 能选出"候选习惯" | `promoteAfter=3` 产出 **149 个候选**，top 是 `bash→run_code`×72、`run_code→bash`×70、`ls`×39 | ❌ **过生成，且 top 全是机械信号** |
-| 这些信号反映**用户**的习惯 | **99.0%** 的工具选择**不是用户要求的**（291/294） | ❌ **测的是 agent 的默认行为，不是用户的习惯** |
-| §3.3 半衰期 30 天可用 | 语料跨度仅 **67.9 天**（2.26 个半衰期）；且**存在 0 条 `observed` 习惯笔记可供衰减** | ❌ **无可标定、无作用对象** |
+| §4.1 extracts `toolchain:`/`ecosystem:`/`workflow:` signals from tool calls | Extractable, 341 distinct signals | ✅ Technically true |
+| §3.2 `promoteAfter = 3` can select "candidate habits" | `promoteAfter=3` produces **149 candidates**; the top are `bash→run_code`×72, `run_code→bash`×70, `ls`×39 | ❌ **Over-generates, and the top is all mechanical signals** |
+| These signals reflect the **user's** habits | **99.0%** of tool choices are **not requested by the user** (291/294) | ❌ **It measures the agent's default behavior, not the user's habits** |
+| §3.3 A 30-day half-life is usable | The corpus spans only **67.9 days** (2.26 half-lives), and **there are 0 `observed` habit notes to decay** | ❌ **Nothing to calibrate, no target** |
 
-**一句话：按草案实现，会产出一个充满"习惯：使用 bash 和 run_code"这类同义反复的记忆库。**
-这正是调研文献警告的 over-generalization 失败模式，而且它在干净数据上**看起来是成功的**（149 条候选"有产出"）。
+**In one sentence: implementing the draft would produce a memory store full of tautologies like "习惯：using bash and run_code".**
+This is exactly the over-generalization failure mode the research literature warns about, and on clean data it **looked successful** (149 candidates "produced output").
 
-**但标定也找到了可救的方向**：用户**自己的话**里有稳定的、跨项目复现的持久指令（§5），
-且**现存 3 条真实习惯全部落在该信号集内**。
+**But calibration also found a salvageable direction**: the user's **own words** contain persistent instructions that are stable and reproduce across projects (§5), and **all 3 existing real habits fall inside that signal set**.
 
 ---
 
-## 1. 语料规模
+## 1. Corpus size
 
-| 项 | 值 |
+| Item | Value |
 |---|---|
-| `session.v4` 日志总数 | 137 |
-| 其中根会话（`delegationDepth=0`，无 `parentSession`，非 `subagent`） | **40** |
-| 可用回合（completed `turn/end` + 真实 `source.kind==='user'` 消息 + ≥1 信号） | **107** |
-| 真实用户消息总数 | 178 |
-| 不同项目（cwd） | **6** |
-| 时间跨度 | 2026-08-04 → 2026-10-11，**67.9 天** |
-| 每会话可用回合中位数 | **2** |
-| 可用回合 ≥3 的会话数 | **14 / 40** |
+| Total `session.v4` log files | 137 |
+| Of which root sessions (`delegationDepth=0`, no `parentSession`, not `subagent`) | **40** |
+| Usable turns (completed `turn/end` + real `source.kind==='user'` message + ≥1 signal) | **107** |
+| Total real user messages | 178 |
+| Distinct projects (cwd) | **6** |
+| Time span | 2026-08-04 → 2026-10-11, **67.9 days** |
+| Median usable turns per session | **2** |
+| Sessions with ≥3 usable turns | **14 / 40** |
 
-**样本很小。** 所有下面的比例都应带这个前提读；§6 给出区间。
+**The sample is small.** Read every ratio below with that premise; §6 gives intervals.
 
 ---
 
-## 2. Pass 1–2：工具频率信号过生成
+## 2. Pass 1–2: tool-frequency signals over-generate
 
-`promoteAfter` 敏感性（无过滤）：
+`promoteAfter` sensitivity (no filter):
 
-| promoteAfter | 候选数 |
+| promoteAfter | Candidates |
 |---|---|
 | 2 | 206 |
 | 3 | 149 |
 | 4 | 126 |
 | 5 | 106 |
 
-107 个回合产出 149 个候选 —— **候选比回合还多**，这是过生成的直接证据。
+107 turns produce 149 candidates — **more candidates than turns**; this is direct evidence of over-generation.
 
-### 2.1 普遍性（ubiquity）检查
+### 2.1 Ubiquity check
 
-341 个信号里有 **12 个出现在 ≥50% 的会话中**：
+Of the 341 signals, **12 appear in ≥50% of sessions**:
 
-| 会话占比 | 回合数 | 信号 |
+| Session share | Turns | Signal |
 |---|---|---|
 | 65% | 72 | `workflow:bash→run_code` |
 | 65% | 70 | `workflow:run_code→bash` |
@@ -68,58 +67,58 @@
 | 57% | 52 | `workflow:run_code→read` |
 | … | … | … |
 
-**这些不是习惯，是这个插件本身的工具链形状。** 任何用户跑这个插件都会产生同样的信号。
-把它们写成习惯，等价于写"习惯：我会调用工具"。
+**These are not habits; they are the toolchain shape of this plugin itself.** Any user running this plugin produces the same signals.
+Writing them as habits is equivalent to writing "习惯：I will call tools".
 
 ---
 
-## 3. Pass 3：跨项目判别——205/341 是项目属性
+## 3. Pass 3: cross-project discrimination — 205/341 are project properties
 
-按 cwd 分组（6 个项目）：
+Grouped by cwd (6 projects):
 
-- **205 / 341**（60%）的信号**只出现在一个项目里** → 项目属性，不是用户习惯。
-- 只有 **49 / 341** 出现在 ≥3 个项目里。
+- **205 / 341** (60%) of signals **appear in only one project** → project properties, not user habits.
+- Only **49 / 341** appear in ≥3 projects.
 
-但跨项目的 49 个里，排前面的仍是 `toolchain:ls`(6/6)、`workflow:run_code→bash`(6/6)、
-`workflow:bash→run_code`(6/6)、`toolchain:mkdir`(5/6) —— **仍然是机械信号**。
+But among the 49 cross-project signals, the leaders are still `toolchain:ls` (6/6), `workflow:run_code→bash` (6/6),
+`workflow:bash→run_code` (6/6), `toolchain:mkdir` (5/6) — **still mechanical signals**.
 
-**跨项目过滤能去掉项目噪声，但去不掉"agent 默认行为"这一类。**
+**Cross-project filtering removes project noise, but it cannot remove the "agent default behavior" class.**
 
 ---
 
-## 4. Pass 5–6：竞争选择假设——最好的情况仍不够
+## 4. Pass 5–6: competitive-choice hypothesis — even the best case is not enough
 
-假设：真习惯 = 用户在**一组真实备选**中稳定选同一个。
+Hypothesis: a true habit = the user consistently choosing the same option from **a set of real alternatives**.
 
-| 家族 | 样本 | 分布 | top 一致性 | 95% Wilson CI | 跨项目数 |
+| Family | Samples | Distribution | Top consistency | 95% Wilson CI | Cross-project count |
 |---|---|---|---|---|---|
 | search | n=2014 | grep:2012 rg:2 | **100%** | [100%, 100%] | 6/6 |
 | vcs | n=1442 | git:1442 | **100%** | [100%, 100%] | 3/6 |
 | pkg | n=307 | npm:303 pnpm:4 | **99%** | [97%, 99%] | **2/6** |
 | http | n=93 | curl:93 | **100%** | [96%, 100%] | 3/6 |
 | runtime | — | node:21 python3:18 | 50% | — | 3/6 |
-| pytool | — | **无数据** | — | — | — |
-| testrunner | n=3 | vitest/jest/mocha 各 1 | 33% | — | 1/6 |
-| lintfmt | n=2 | prettier/eslint 各 1 | 50% | — | 1/6 |
-| container | — | **无数据** | — | — | — |
+| pytool | — | **no data** | — | — | — |
+| testrunner | n=3 | vitest/jest/mocha 1 each | 33% | — | 1/6 |
+| lintfmt | n=2 | prettier/eslint 1 each | 50% | — | 1/6 |
+| container | — | **no data** | — | — | — |
 
-**9 个家族里 2 个完全无数据，3 个 top 选择跨不到 3 个项目，只有 3 个勉强可用。**
+**Of the 9 families, 2 have no data at all, 3 have a top choice that does not reach 3 projects, and only 3 are marginally usable.**
 
-并且**已排除"因为没装所以没用"这个解释**：`rg` 已安装（15.1.0）却 grep:rg = 2012:2；
-`pnpm` 已安装（11.22.0）却 npm:pnpm = 303:4。所以这些确实是**真实的选择**。
+And this **rules out the "not used because it is not installed" explanation**: `rg` is installed (15.1.0) yet grep:rg = 2012:2;
+`pnpm` is installed (11.22.0) yet npm:pnpm = 303:4. So these really are **real choices**.
 
-**但 §5 会说明：这个"选择"是 agent 做的，不是用户做的。**
+**But §5 will show: this "choice" is made by the agent, not by the user.**
 
 ---
 
-## 5. Pass 7：决定性的否证——**99% 的工具选择不是用户要求的**
+## 5. Pass 7: the decisive refutation — **99% of tool choices are not requested by the user**
 
-问题：我统计的是 **agent 的工具调用**，但用户只输入一段提示词。
-如果 agent 自己挑了 `grep`，那是 **agent 的默认行为**，不是用户的习惯。
+Question: I counted **the agent's tool calls**, but the user only types a prompt.
+If the agent picked `grep` itself, that is **the agent's default behavior**, not the user's habit.
 
-测法：对每个回合，检查 agent 运行的每个工具，是否在**该回合用户自己的消息**里被点名。
+Method: for each turn, check whether every tool the agent ran was named in **the user's own messages in that turn**.
 
-| 工具 | 用户点名 | agent 自行选择 | 未被要求比例 |
+| Tool | Named by the user | Agent chose it itself | Unrequested share |
 |---|---|---|---|
 | grep | 0 | 78 | **100%** |
 | git | 0 | 63 | **100%** |
@@ -129,22 +128,22 @@
 | curl | 0 | 21 | **100%** |
 | prettier | 0 | 2 | **100%** |
 | eslint | 0 | 2 | **100%** |
-| rg / pnpm / vitest / jest | 0 | 各 1 | **100%** |
-| **合计** | **3** | **291** | **99.0%** |
+| rg / pnpm / vitest / jest | 0 | 1 each | **100%** |
+| **Total** | **3** | **291** | **99.0%** |
 
-> **294 次工具选择里，291 次不是用户要求的。**
+> **Of 294 tool choices, 291 were not requested by the user.**
 
-**这否证了设计草案 §4.1 的整个信号族。** 计数工具调用，测的是**这个插件的 agent 的默认行为**；
-它跨所有用户都是常数，因此对"这个用户是谁"零信息量。
+**This refutes the entire signal family in design draft §4.1.** Counting tool calls measures **the default behavior of this plugin's agent**;
+it is constant across all users and therefore carries zero information about "who this user is".
 
 ---
 
-## 6. Pass 4：衰减无法标定（并更正我自己的一处错误）
+## 6. Pass 4: decay cannot be calibrated (and a correction of my own error)
 
-**先说更正。** 我在 pass 4 的初版输出里写了
-"半衰期 30 天，而语料只跨 67.9 天 → 没有任何笔记能达到 score<0.5"。**这句话是错的。**
+**A correction first.** In the first-pass output for pass 4 I wrote
+"the half-life is 30 days, while the corpus spans only 67.9 days → no note can reach score<0.5". **That statement was wrong.**
 
-正确算术：
+Correct arithmetic:
 
 ```
 67.9 天 / 30 天 = 2.26 个半衰期
@@ -152,170 +151,170 @@
 0.15 需要 log(0.15)/log(0.5) × 30 = 82 天   → 超过 67.9 天 ❌ 不可达
 ```
 
-所以**降级可达，归档不可达**。更正后的准确结论有两条，第二条才是致命的：
+So **demotion is reachable, archival is not**. The corrected conclusion has two parts, and the second is fatal:
 
-1. **没有年龄区间可拟合。** 67.9 天里只有 2.26 个半衰期，且绝大多数笔记是最近创建的。
-   用这样的数据标定半衰期，等于用两个点拟合一条曲线。
-2. **更根本：没有任何东西可供衰减。** vault 中标题以 `习惯：` 开头的笔记共 **9 条**：
+1. **No age range to fit.** In 67.9 days there are only 2.26 half-lives, and the vast majority of notes were created recently.
+   Calibrating a half-life on such data is like fitting a curve to two points.
+2. **More fundamentally: there is nothing to decay.** The vault contains **9** notes whose title starts with `习惯：`:
 
-   | assertion | status | 条数 |
+   | assertion | status | count |
    |---|---|---|
    | `stated` | `active` | 6 |
-   | （未设置） | `active` | 3 |
+   | (unset) | `active` | 3 |
 
-   **`observed` 的习惯笔记：0 条。**
+   **`observed` habit notes: 0.**
 
-   而设计草案 §3.4 明确规定 `stated` **不参与衰减**。
-   → **衰减机制的作用对象是空集。** 现在标定它没有意义；它只能在候选管线真正产生
-   `observed` 笔记之后才可测。
+   And design draft §3.4 explicitly states that `stated` **does not participate in decay**.
+   → **The target of the decay mechanism is the empty set.** Calibrating it now is meaningless; it can only be measured after the candidate pipeline actually produces
+   `observed` notes.
 
 ---
 
-## 7. Pass 8：可救的方向——用户**自己的话**
+## 7. Pass 8: the salvageable direction — the user's **own words**
 
-Pass 7 否证了工具信号。那么**属于用户**的信号是什么？答案：**用户说出口的持久指令。**
+Pass 7 refuted tool signals. So what is a signal that **belongs to the user**? Answer: **persistent instructions the user has spoken.**
 
-用 12 个"持久指令"词表扫 178 条真实用户消息：
+Scanning 178 real user messages with a 12-term "persistent instruction" vocabulary:
 
-| 指令 | 会话数 | 项目数 | 复现？ |
+| Instruction | Sessions | Projects | Reproduces? |
 |---|---|---|---|
-| 提交（及时提交） | **18** | 3 | ✅ |
-| 规格与计划 | **10** | 3 | ✅ |
+| commit (commit promptly) | **18** | 3 | ✅ |
+| specs and plans | **10** | 3 | ✅ |
 | superpowers | **9** | 2 | ✅ |
-| 解释原因 | 5 | 4 | ✅ |
-| 中文回答 | 3 | 2 | ✅ |
-| 简洁 | 3 | 1 | ✅ |
-| 先调研 | 2 | 1 | — |
-| 先写测试 | 1 | 1 | — |
-| 不要自动提交 / 先给结论 / 列出验证命令 / 直接改不要问 | **0** | 0 | — |
+| explain the reason | 5 | 4 | ✅ |
+| answer in Chinese | 3 | 2 | ✅ |
+| concise | 3 | 1 | ✅ |
+| research first | 2 | 1 | — |
+| write tests first | 1 | 1 | — |
+| do not auto-commit / give the conclusion first / list verification commands / edit directly without asking | **0** | 0 | — |
 
-**≥3 会话复现的：6 个。跨 ≥2 项目的：5 个。**
+**Reproduced in ≥3 sessions: 6. Across ≥2 projects: 5.**
 
-### 7.1 交叉验证：现存真实习惯全部命中
+### 7.1 Cross-validation: all existing real habits hit
 
-vault 的 `Methods/` 里有 **3 条真实的跨项目习惯**（都是用户自己确认过的）：
+The vault's `Methods/` contains **3 real cross-project habits** (all confirmed by the user):
 
-| 现存 Methods 习惯 | 对应信号 | 会话数 |
+| Existing Methods habit | Corresponding signal | Sessions |
 |---|---|---|
-| 习惯：重大改动必须提交，小改动勤提交 | 提交 | 18 |
-| 习惯：产出文档按 superpowers 形态与规格书写 | superpowers / 规格与计划 | 9 / 10 |
-| 习惯：任务工作流优先参考 superpowers | superpowers | 9 |
+| 习惯：major changes must be committed, small changes committed often | commit | 18 |
+| 习惯：produced documentation follows the superpowers form and spec | superpowers / specs and plans | 9 / 10 |
+| 习惯：task workflows prefer referring to superpowers | superpowers | 9 |
 
-**3/3 全部落在 ≥3 会话的信号集内。** 这是这个信号方向唯一的、但很强的外部效度证据。
+**3/3 all fall inside the ≥3-session signal set.** This is the only, but strong, external-validity evidence for this signal direction.
 
-### 7.2 与工具信号的对比
+### 7.2 Comparison with tool signals
 
-| | 工具频率信号 | 用户话语信号 |
+| | Tool-frequency signals | User-utterance signals |
 |---|---|---|
-| `promoteAfter=3` 候选数 | **149** | **6** |
-| top 候选 | `bash→run_code`（72 回合） | 提交（18 会话） |
-| 归属 | agent（99% 非用户要求） | **用户（逐字）** |
-| 语义 | "我会用 bash"（同义反复） | "重大改动即提交"（真习惯） |
-| 证据可引用 | 否（无法回溯到用户的话） | **是（就是用户原话）** |
+| `promoteAfter=3` candidates | **149** | **6** |
+| top candidate | `bash→run_code` (72 turns) | commit (18 sessions) |
+| attribution | agent (99% not user-requested) | **user (verbatim)** |
+| semantics | "I will use bash" (tautology) | "commit major changes" (true habit) |
+| evidence can be quoted | no (cannot be traced back to the user's words) | **yes (the user's exact words)** |
 
 ---
 
-## 8. 对设计的修正建议
+## 8. Recommended design corrections
 
-1. **删除草案 §4.1 的 `toolchain:`/`ecosystem:`/`workflow:` 信号族。**
-   实测 99% 不归用户所有。保留它们只会产出同义反复。
-2. **改用"用户话语的跨会话复现"作为唯一信号**（草案 §4.1 的 `method:` 一路，从"仅 stated"扩展为"可计数"）。
-   它与既有的 `习惯：` stated 路径**不重复**：既有的要求模型在**单回合**内注意到并输出；
-   新路径发现的是**单个回合无法显示的跨会话复现**——正是 `SKILL.md` 说的那个空缺。
-3. **`promoteAfter = 3` 可以定，但理由变了。** 在用户话语信号上，`>=3` 给 6 个候选、`>=9` 给 2 个。
-   由于**隔离态**（草案 §3.1）已经把"精度"交给"不可检索 + 待确认"，
-   候选阈值应当**偏低以保召回**（3），精度由隔离与人工确认承担。
-   **这正是 CAPTURE 的 quarantine 设计意图。**
-4. **衰减维持草案，但明确标注"未标定"。**
-   作用对象当前为空集（0 条 `observed`），且语料仅 2.26 个半衰期。
-   它的验收必须**推迟到候选管线产出真实 `observed` 笔记之后**，用当时的数据标定。
-5. **保留"技能偏好不在范围内"的结论**（草案 §1.3），并新增：
-   **工具偏好也不在范围内**（本次实测）。
-
----
+1. **Delete the `toolchain:`/`ecosystem:`/`workflow:` signal family from draft §4.1.**
+   Measured: 99% are not attributable to the user. Keeping them only produces tautologies.
+2. **Use "cross-session reproduction of user utterances" as the only signal** (the draft §4.1 `method:` path, extended from "stated only" to "countable").
+   It **does not duplicate** the existing `习惯：` stated path: the existing path requires the model to notice and output it within **a single turn**;
+   the new path discovers **cross-session reproduction that a single turn cannot show** — exactly the gap `SKILL.md` describes.
+3. **`promoteAfter = 3` can be set, but the rationale has changed.** On the user-utterance signal, `>=3` gives 6 candidates and `>=9` gives 2.
+   Because the **quarantine state** (draft §3.1) already hands "precision" to "unretrievable + pending confirmation",
+   the candidate threshold should be **low to preserve recall** (3), with precision borne by quarantine and human confirmation.
+   **This is exactly the CAPTURE quarantine design intent.**
+4. **Keep decay as in the draft, but explicitly mark it "uncalibrated".**
+   Its target is currently the empty set (0 `observed` notes), and the corpus has only 2.26 half-lives.
+   Its acceptance must be **deferred until the candidate pipeline produces real `observed` notes**, and it must be calibrated on the data available then.
+5. **Keep the conclusion that "skill preferences are out of scope"** (draft §1.3), and add:
+   **tool preferences are also out of scope** (this measurement).
 
 ---
 
-## 9. Task 0 的局限
+---
 
-- **样本小**：40 个根会话、178 条用户消息、6 个项目、67.9 天。所有比例区间很宽。
-- **项目严重不均衡**：`dsh-obsidian-mem` 占 82/107 个可用回合（77%）。
-  其余 5 个项目合计仅 25 个回合，跨项目结论的置信度低。
-- **"用户话语"词表是手写的 12 条**，不是从数据归纳的。它可能漏掉其他真实习惯，
-  也可能把一次性要求误判为持久指令（如"先调研"只出现 2 次）。
-- **会话以 90 秒空闲合并回合**（`captureIdleMs`），所以"回合"不等于"用户消息数"。
-- 探针只读日志；未写入任何 vault、未改动仓库代码（`git status` 干净）。
+## 9. Limitations of Task 0
 
-## 10. Task 6 噪声压力验收（2026-10-11 补测）——**精度远低于标定所示**
+- **Small sample**: 40 root sessions, 178 user messages, 6 projects, 67.9 days. All ratio intervals are wide.
+- **Severe project imbalance**: `dsh-obsidian-mem` accounts for 82/107 usable turns (77%).
+  The remaining 5 projects total only 25 turns, so confidence in cross-project conclusions is low.
+- **The "user utterance" vocabulary is a hand-written list of 12 terms**, not induced from the data. It may miss other real habits,
+  and it may misclassify one-off requests as persistent instructions (e.g. "research first" appears only 2 times).
+- **Turns merge on 90-second idle** (`captureIdleMs`), so "turn" does not equal "number of user messages".
+- The probes only read logs; they wrote to no vault and changed no repository code (`git status` clean).
 
-TraceRetain（[arXiv 2606.29178](https://arxiv.org/abs/2606.29178)）的结论是：
-记忆污染在**干净输入上看不见**，只有受控的噪声写入压力下才显现。
-所以实现完成后专做了一次噪声验收，**它改变了结论**。
+## 10. Task 6 noise stress acceptance (follow-up measurement 2026-10-11) — **precision far below what calibration suggested**
 
-### 10.1 测法与结果
+TraceRetain's ([arXiv 2606.29178](https://arxiv.org/abs/2606.29178)) conclusion is:
+memory contamination is **invisible on clean input**; it only shows under controlled noise-writing pressure.
+So after implementation we ran a dedicated noise acceptance test, and **it changed the conclusion**.
 
-噪声不是随机文本，而是**真正的威胁形状**：含有词表词、但并非持久偏好的消息 ——
-「把这段提交了吧」是任务，「commit 之前先跑测试」是一次性指令。
+### 10.1 Method and results
 
-| 语料 | 会话数 | 结果 |
+The noise is not random text but **real threat shapes**: messages that contain vocabulary words but are not persistent preferences —
+「把这段提交了吧」 ("commit this block") is a task, and 「commit 之前先跑测试」 ("run tests before committing") is a one-off instruction.
+
+| Corpus | Sessions | Result |
 |---|---|---|
-| 6 条**真实偏好**，各 5 个会话 | 30 | **6/6 全部提升**（召回 100%） |
-| 18 条**偶发提及**，各 1 个会话 | 18 | **4/6 个标签被提升 = 67%** |
+| 6 **real preferences**, 5 sessions each | 30 | **6/6 all promoted** (recall 100%) |
+| 18 **incidental mentions**, 1 session each | 18 | **4/6 tags promoted = 67%** |
 
-被误提升的标签：`提交`、`规格与计划`、`中文回答`、`解释原因`。
+Tags wrongly promoted: `提交` (commit), `规格与计划` (specs and plans), `中文回答` (answer in Chinese), `解释原因` (explain the reason).
 
-### 10.2 这不是 bug，是机制的**定义**暴露出来了
+### 10.2 This is not a bug; it is the mechanism's **definition** showing through
 
-计数器测的是**词语复现**，而偏好只是词语复现的**子集**。
-「三个不相关的会话各提到一次同一个词」与「一条偏好被说了三次」，在这个机制看来**完全一样**。
+The counter measures **word reproduction**, and a preference is only a **subset** of word reproduction.
+"Three unrelated sessions each mention the same word once" and "one preference was said three times" look **completely identical** to this mechanism.
 
-**§7 的 Task 0 标定看不到这一点**：它统计的是每个词出现在多少个会话里，
-从未区分偏好与提及 —— `提交` 的 18 个会话里既包含「以后改动完就提交」，
-也包含「把这段提交了吧」。**那个 18 是词语复现的次数，不是偏好的次数。**
+**The Task 0 calibration in §7 could not see this**: it counted how many sessions each word appeared in,
+and never distinguished a preference from a mention — `提交`'s 18 sessions include both 「以后改动完就提交」
+("commit once changes are done") and 「把这段提交了吧」 ("commit this block"). **That 18 is the number of word reproductions, not the number of preferences.**
 
-**阈值救不了这件事。** 常见词在任何足够长的历史里终究会复现；
-把 `promoteAfter` 从 3 调到 9 只是延后，不是修正。已实测：bar=9 时 18 条偶发语料提升 0 条，
-但标定中真实的 `解释原因`(5)、`中文回答`(3)、`简洁`(3) 也一并丢失。
+**A threshold cannot fix this.** Common words will eventually reproduce in any sufficiently long history;
+moving `promoteAfter` from 3 to 9 only delays it, not fixes it. Measured: at bar=9, the 18 incidental-mention messages promote 0 items,
+but the calibration's real `解释原因`(5, "explain the reason"), `中文回答`(3, "answer in Chinese"), and `简洁`(3, "concise") are also lost.
 
-### 10.3 真正的防线是隔离态，不是阈值
+### 10.3 The real defense is the quarantine state, not the threshold
 
-这恰好是设计 §3.1 的隔离态在承担精度：
+This is precisely the design §3.1 quarantine state carrying precision:
 
-- 每条被提升的候选都是 `status: provisional` + `assertion: observed`，**不进简报**；
-- 被误提升的候选，其内容仍然是真的 —— 笔记说的是「插件在 3 个会话里看到过这个词」，
-  这句话确实为真；错的只是**把它读作偏好**这一步；
-- 所以错一条候选的代价是**审阅队列里多一行**，而不是每条简报里多一条错规则。
+- Every promoted candidate is `status: provisional` + `assertion: observed` and **does not enter the brief**;
+- The content of a wrongly promoted candidate is still true — the note says "the plugin has seen this word in 3 sessions",
+  and that sentence is indeed true; the error is only in the step of **reading it as a preference**;
+- So the cost of one wrong candidate is **one extra row in the review queue**, not one extra wrong rule in every brief.
 
-SAFETY 测试对**两个语料都**断言了这一点（真提升与误提升一视同仁）。
+The SAFETY tests assert this for **both corpora** (true and false promotions alike).
 
-### 10.4 由此产生的记录与后续
+### 10.4 Resulting records and follow-up
 
-| 项 | 处置 |
+| Item | Disposition |
 |---|---|
-| `promoteAfter` 默认值 | **保持 3**（召回优先，精度由隔离态承担） |
-| 误提升率上界 | **75%**，写进 `test/habit-noise.test.js` 的常量并附实测数字 67% |
-| 改进方向 | **指令形状过滤**：偏好多写成一般性表述（「以后…」「一律…」「统一…」），偶发提及多指向具体对象（「把这段…」「这个…」）。**但这是一条未标定的启发式，不在本次实现中落地** —— 本轮已经因为「留了一条从不命中的词表条目」而删过一次，不在缺乏数据时再加一条。它有独立的标定工作。 |
+| `promoteAfter` default | **Stays 3** (recall first; precision is carried by quarantine) |
+| Upper bound on false-promotion rate | **75%**, recorded as a constant in `test/habit-noise.test.js` alongside the measured 67% |
+| Improvement direction | **Instruction-shape filtering**: preferences are mostly phrased as general statements (「以后…」 "in the future…", 「一律…」 "always…", 「统一…」 "uniformly…"), while incidental mentions mostly point at concrete objects (「把这段…」 "this block…", 「这个…」 "this…"). **But this is an uncalibrated heuristic and is not implemented in this round** — this round already deleted a vocabulary entry that never matched, and we will not add another without data. It has its own calibration work. |
 
-### 10.5 局限
+### 10.5 Limitations
 
-- 语料是**手写的 24 条消息**，不是真实历史。它构造了重叠形状，但比例是人为的。
-- **真实历史里的误提升率没有被测量过** —— 要测它需要人工标注真实消息，本次未做。
-- 因此 67% 应读作「这个机制在噪声下的量级」，不是「真实场景的误报率」。
+- The corpus is **24 hand-written messages**, not real history. It constructs overlapping shapes, but the proportions are artificial.
+- **The false-promotion rate on real history has not been measured** — measuring it requires manually labeling real messages, which was not done.
+- So 67% should be read as "the magnitude of this mechanism under noise", not "the false-positive rate in real scenarios".
 
 ---
 
-## 11. 未验证 / 局限
+## 11. Unverified / limitations
 
-**Task 0 与 Task 6 合并后的完整清单。**
+**The complete list after combining Task 0 and Task 6.**
 
-1. **衰减的 `halfLifeDays = 30` 是借来的，不是标定的。** 它来自 limbic 默认值及其引用的
-   Microsoft 研究 "~29 days optimal for production"。语料仅 2.26 个半衰期，且
-   `archive_below = 0.15` 需要 82 天，超出语料跨度。**无法标定。**
-2. **衰减在真实笔记上的行为未经测量** —— 单元测试用合成时钟，归档路径在真实 vault 上端到端验过，
-   但"真实年龄的真实笔记会怎样"没有数据。触发条件记在计划的 Task 8。
-3. **真实历史里的误提升率没有被测量。** Task 6 的 67% 来自手写语料，量级可信、比例人为。
-   要测真实误报率需要人工标注真实消息，未做。
-4. **词表不完整是结构性的。** 12 条里 4 条命中 0 次；换一种说法就学不到。阈值救不了召回上限。
-5. **技能使用与工具链使用都不是信号**（实测 12/8847 ≈ 0.14% 与 99% 归 agent）。
-6. **样本小且不均衡**（见 §9）。`promoteAfter = 3` 应在数据积累后重新标定。
-7. **本文件是本地记录，不进版本库**（`docs/` 被 `.gitignore` 忽略），随包不发布。
+1. **Decay's `halfLifeDays = 30` is borrowed, not calibrated.** It comes from the limbic default and the
+   Microsoft study it cites, "~29 days optimal for production". The corpus has only 2.26 half-lives, and
+   `archive_below = 0.15` needs 82 days, beyond the corpus span. **It cannot be calibrated.**
+2. **Decay behavior on real notes has not been measured** — unit tests use a synthetic clock, and the archive path was verified end-to-end on a real vault,
+   but there is no data on "what happens to real notes with real ages". The trigger condition is recorded in the plan's Task 8.
+3. **The false-promotion rate on real history has not been measured.** Task 6's 67% comes from a hand-written corpus; the magnitude is credible, the proportions are artificial.
+   Measuring the real false-positive rate requires manual labeling of real messages, which was not done.
+4. **The vocabulary's incompleteness is structural.** 4 of the 12 terms hit 0 times; a different phrasing cannot be learned. A threshold cannot fix the recall ceiling.
+5. **Skill usage and toolchain usage are both not signals** (measured: 12/8847 ≈ 0.14% and 99% attributable to the agent).
+6. **The sample is small and imbalanced** (see §9). `promoteAfter = 3` should be re-calibrated as data accumulates.
+7. **This file is a local record and is not in the repository** (`docs/` is ignored by `.gitignore`) and is not published with the package.

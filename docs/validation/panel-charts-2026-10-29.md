@@ -1,6 +1,6 @@
 # Panel charts — 320px / 375px capture and measurement (2026-10-29, round 3)
 
-**Status: PASS** — the real 概览 views were rendered, measured and screenshotted at
+**Status: PASS** — the real Overview views were rendered, measured and screenshotted at
 320px and 375px in light and dark; **220/220** harness checks pass. This record closes
 the open verification claim in `CHANGELOG.md`:
 
@@ -334,7 +334,7 @@ strip and search box are absent by design (§8).
   non-empty, so the empty chart paths (including the task-13 derived
   “近 N 周没有…” sentence present in the captured revision) are code-level only, not
   exercised.
-- **The other views** (图谱/健康/SearchView) and the mutation confirmation sheet.
+- **The other views** (Graph / Health / SearchView) and the mutation confirmation sheet.
 - **Interactive states**: hover, focus-visible, refresh/polling, tooltip rendering
   (the heat-cell `title` attributes are verified present; the native tooltip does not
   appear in a screenshot), reduced-motion, and `document.hidden` behaviour.
@@ -363,7 +363,7 @@ embedded the pre-task-8 stylesheet: `.mem-search-input` then used
 define (the host’s token is `--dsw-font-xs-13`). The captured revision now carries
 `font: var(--dsw-font-xs-13)`, the retired token is gone from `lib/client.js`, and
 the harness asserts both facts against the embedded stylesheet (§5). The search box
-is still not part of a 概览 capture, so this is proven at the stylesheet level, not
+is still not part of an Overview capture, so this is proven at the stylesheet level, not
 by a screenshot of the input.
 
 **F3 — the KPI band clears the 280px floor with zero margin when a real scrollbar

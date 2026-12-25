@@ -1,24 +1,24 @@
-# 记忆面板 v0.4 图表化 — 独立评审（只读）
+# Memory panel v0.4 charts — independent review (read-only)
 
-**Range:** `2f4d69f..b36d02a`（6 commits）
-**Spec:** `docs/superpowers/specs/2026-10-29-memory-panel-charts-design.md`（frozen 2026-10-29）
+**Range:** `2f4d69f..b36d02a` (6 commits)
+**Spec:** `docs/superpowers/specs/2026-10-29-memory-panel-charts-design.md` (frozen 2026-10-29)
 **Plan:** `docs/superpowers/plans/2026-10-29-memory-panel-charts-implementation.md`
 **Reviewer:** independent, read-only. Tree clean at `b36d02a`.
 
 ## Verdict
 
-The redesign lands the four user requirements: the 检索 tab is gone (`MEMORY_VIEWS` is exactly
-概览/图谱/健康), a persistent shell-level search box replaces it and owns the query, the strip is a
-genuine folder form (flex, 8px overlap, active leaf merging into the content surface), and 概览 now
+The redesign lands the four user requirements: the Search tab is gone (`MEMORY_VIEWS` is exactly
+Overview/Graph/Health), a persistent shell-level search box replaces it and owns the query, the strip is a
+genuine folder form (flex, 8px overlap, active leaf merging into the content surface), and Overview now
 opens on five charts with the numbers in the section meta instead of paragraphs. The data layer is
 the strongest part: both aggregates are implemented twice, compared field-by-field, and the day
 arithmetic is local-calendar throughout — `toISOString()` never appears in the new path, and the
 `created`/`updated` mutuality is the digest's rule. But I cannot sign this off: two charts state
 **different totals for the same 12-week window** (heat map drops up to 6 real days and prints a
-smaller 合计 than the flow bars' 净增), the ranking's "另有 N 个标签" prints an *occurrence* count
+smaller total than the flow bars' net increase), the ranking's "another N tags" prints an *occurrence* count
 labelled as a *tag* count, the search view's unbound→all fallback fires **three** requests for one
-search and loses its own notice, and the composition "3-段上限" is asserted by a test that cannot
-fail. Several spec acceptance criteria (§6.5 `<title>` contents, §6.5 空格子 `aria-hidden`, §6.6
+search and loses its own notice, and the composition "3-segment cap" is asserted by a test that cannot
+fail. Several spec acceptance criteria (§6.5 `<title>` contents, §6.5 void cells `aria-hidden`, §6.6
 container ≥280px, §3.4 12-point sparkline) are unmet or untested while `CHANGELOG.md` claims them
 verified. None of these is a data-loss or security critical; the top issues are Important.
 
@@ -68,24 +68,24 @@ An 84-day window only starts on a Sunday when the calendar happens to cooperate;
 column with `allColumns.slice(-12)` (`:467`). The dropped cells are **real data**, not padding — up to
 6 days / 6 events, and 84 days starting on a Monday loses 6.
 
-Why it matters: the spec's own premise (design §3.4 item 2, and the CHANGELOG's own words — "色相只作
-形状，数字才是读数") is that the printed number equals the picture. Here 合计 82 directly under a
-grid that represents 84 days of events, next to a flow block that says 净增 84, is two different
+Why it matters: the spec's own premise (design §3.4 item 2, and the CHANGELOG's own words — "hue is only
+shape; the number is the reading") is that the printed number equals the picture. Here a total of 82 directly under a
+grid that represents 84 days of events, next to a flow block that says a net increase of 84, is two different
 answers for one window. A reader comparing them concludes the heat map is broken.
 
 Fix: do not drop the partial head column. Render `allColumns.slice(-13)` and let the grid be
 13 columns when the window does not align (the CSS is `grid-template-columns:repeat(12,1fr)`, so it
 also needs `repeat(auto-fit,…)` or a column count computed from `columns.length`), **or** truncate the
 payload window server-side to a whole number of weeks ending on the last complete week and say so in
-the meta ("近 12 周（至 M/D）"). Either way `maximum`/`total`/`thisWeek` must be computed from the drawn
+the meta ("last 12 weeks (through M/D)"). Either way `maximum`/`total`/`thisWeek` must be computed from the drawn
 cells **and** the cells drawn must be the whole window. Whichever is chosen, add an assertion that
 `合计` equals `sum(created)+sum(updated)` over the window — that is the contract the meta text is
 claiming.
 
-### I2. "另有 N 个标签" prints an occurrence count, not a tag count
+### I2. "Another N tags" prints an occurrence count, not a tag count
 
 `lib/memory-panel.js:635-636,660` — `remaining = total − shownTotal`, where `total` is *every tag
-occurrence in scope* (design §3.3: "`total`… 全部标签条目数（非去重）"). Measured on 10 tags where the
+occurrence in scope* (design §3.3: "`total`… all tag entries (not deduplicated)"). Measured on 10 tags where the
 two unseen tags have `n = 2` each:
 
 ```
@@ -132,7 +132,7 @@ or move the notice out of run-scoped state into state keyed by `(sessionId, quer
 refinement cannot clear it. Then assert `requests === 2` **after** the shell re-render, and
 `countText(notice) === 1` in the settled tree.
 
-### I4. The composition bar's "3 段上限" is not implemented, and the test that guards it is vacuous
+### I4. The composition bar's "3-segment cap" is not implemented, and the test that guards it is vacuous
 
 `lib/memory-panel.js:773` — `className: 'mem-bar-fill is-seg' + (index % 6)` for *every* `byType` row.
 Measured with a realistic seven-type vault:
@@ -150,14 +150,14 @@ assert.ok(byClass(tree, 'mem-bar-fill').length <= 3, 'the segment cap holds')
 ```
 
 passes only because its fixture supplies exactly three types (`:640-650`) — replace the fixture and it
-fails immediately, so it asserts nothing about a cap. Design §6.5 says "构成条段数 = `byType.length`
-（…**不合并**…，保持现状 3 段上限语义）" — the spec is self-contradictory here (段数 = length *and*
-3-段上限), and the plan repeats it. Baseline `2f4d69f` also had no slice, so the "现状 3 段上限语义"
+fails immediately, so it asserts nothing about a cap. Design §6.5 says "composition bar segment count = `byType.length`
+(…**do not merge**…, keeping the current 3-segment cap semantics)" — the spec is self-contradictory here (segment count = length *and*
+3-segment cap), and the plan repeats it. Baseline `2f4d69f` also had no slice, so the "current 3-segment cap semantics"
 premise is simply wrong.
 
-Fix: decide one rule. If the cap is real, `parts.slice(0, 3)` plus an "其他 n 条" remainder segment and
-a test fixture with 7 types asserting `length === 3` and a real remainder. If `不合并` is the rule,
-delete the word "上限" from the spec/plan and fix `is-seg' + (index % 6)` to a distinct
+Fix: decide one rule. If the cap is real, `parts.slice(0, 3)` plus an "other n items" remainder segment and
+a test fixture with 7 types asserting `length === 3` and a real remainder. If `do not merge` is the rule,
+delete the word "cap" from the spec/plan and fix `is-seg' + (index % 6)` to a distinct
 `is-seg' + Math.min(index, 5)` so the 4th–7th segments share the "other" tint deliberately instead of
 aliasing back to the first colour. Either way the assertion must use a fixture with more types than
 the cap.
@@ -166,8 +166,8 @@ the cap.
 
 `lib/memory-panel.js:499-501` — `h('title', null, value + ' 条')` is rendered inside a `<span>` cell.
 `<title>` is an SVG element (and an HTML metadata element only inside `<head>`); inside a body-level
-`<span>` it is inert — no hover tooltip is produced. Spec §3.4 item 2 promises "各格 `<title>` 提供悬停读数",
-and §6.5 requires "有数据格子有 `<title>` 且含日期与数值". The shipped title carries the value but **not
+`<span>` it is inert — no hover tooltip is produced. Spec §3.4 item 2 promises "each cell's `<title>` provides a hover reading",
+and §6.5 requires "data cells have a `<title>` containing the date and value". The shipped title carries the value but **not
 the date**, and it is unreachable by the pointer anyway.
 
 Why it matters: the heat map is the one chart where the per-cell reading is otherwise unavailable
@@ -175,9 +175,9 @@ Why it matters: the heat map is the one chart where the per-cell reading is othe
 title; it does not function. Today the only per-cell reading path is the section meta's aggregate.
 
 Fix: give each data cell a `title` **attribute** (`title: day + ' · ' + value + ' 条'`, i.e. the native
-HTML tooltip the spec's §3.7 calls "浏览器原生 tooltip") instead of a `<title>` child, and drop the
-child element. Keep the grid non-focusable. If the spec's §3.7 wording ("格子可聚焦并显示 `<title>`") is
-taken literally it contradicts §3.4 item 2 and the §8 revision note that added "格子不可聚焦" — the
+HTML tooltip the spec's §3.7 calls "browser-native tooltip") instead of a `<title>` child, and drop the
+child element. Keep the grid non-focusable. If the spec's §3.7 wording ("cells can be focused and show a `<title>`") is
+taken literally it contradicts §3.4 item 2 and the §8 revision note that added "cells are not focusable" — the
 code correctly follows §3.4/§8, but §3.7 should be corrected in the spec, because as written an
 implementer reading §3.7 would add `tabIndex` to 6px cells.
 
@@ -192,19 +192,19 @@ carries a prop that does nothing.
 
 Why it matters: `SearchView` is an exported contract (`test/panel-assets.test.js` pins the export
 names). A future caller who reads the spec will wire `onClose` to its back button and find it dead.
-Fix: either honour it (call `onClose()` from an Esc handler on the results region or a 返回 button in
+Fix: either honour it (call `onClose()` from an Esc handler on the results region or a Back button in
 the viewhead) or remove the prop from `client.js:1098` and amend spec §3.5 to the real signature
 `{ sessionId, query, scope, type, status, limit, visible, onFilter }`. Do not leave a documented prop
 wired to nothing.
 
 ### I7. `limit` has two owners: the shell and the view
 
-`lib/memory-panel.js:1235` — "显示更多" calls `void run({ limit: 50 })` directly, leaving the shell's
+`lib/memory-panel.js:1235` — "Show more" calls `void run({ limit: 50 })` directly, leaving the shell's
 `search.limit` at 25. `retry` (`:1219`) and `refine` (`:1093`) read the **prop** `limit`, so after one
-"显示更多" the view displays 50 rows while the shell still believes 25; a retry after an error on that
+"Show more" the view displays 50 rows while the shell still believes 25; a retry after an error on that
 page silently drops back to 25 rows, and the two numbers in the same component disagree.
 
-Fix: make "显示更多" report upward — `onFilter` is the wrong channel (it resets `limit` to 25 by
+Fix: make "Show more" report upward — `onFilter` is the wrong channel (it resets `limit` to 25 by
 design, `client.js:1066`), so add `onLimit(50)` to the shell's callbacks and let the shell rewrite
 `search.limit`. That keeps the "one owner" property the CHANGELOG claims, which currently holds for
 query and filters but not for `limit`.
@@ -238,7 +238,7 @@ the comment/CHANGELOG to "re-implements the digest's mutuality rule deliberately
 spec-required mtime fallback for `created`". Since `WORKFLOW.md` asks for honest evidence in the
 CHANGELOG, the second is the minimum.
 
-### M4. Heat-map cells violate §6.5's "空格子 `aria-hidden`"
+### M4. Heat-map cells violate §6.5's "void cells `aria-hidden`"
 `lib/memory-panel.js:488-493` — the `is-void` cells carry no `aria-hidden`. The grid's
 `role="img"` means AT ignores descendants anyway, so this is cosmetic rather than a barrier, but it is
 a named acceptance criterion that is neither implemented nor asserted. Add `'aria-hidden': true` to
@@ -251,9 +251,9 @@ written) fails. Pick one: raise the cap to 280+ (12 cells of ~21px still fit 335
 
 ### M6. The sparkline is 84 points, not the spec's 12
 `lib/memory-panel.js:666-682` — the polyline iterates every bucket. Design §3.4 item 1 asks for a
-"12 点 sparkline" derived from cumulative `created`. It is still monotonic (the property the spec cares
+"12-point sparkline" derived from cumulative `created`. It is still monotonic (the property the spec cares
 about), but a daily 84-point line in a 60×16 box is a different chart from the designed weekly one,
-and at 320px the last 12 points are sub-pixel. Also the spec places it "格内右侧"; it moved to its own
+and at 320px the last 12 points are sub-pixel. Also the spec places it "to the right inside the cell"; it moved to its own
 row (CHANGELOG admits and justifies this — the overlap was real). Fix: sample weekly
 (`created` summed per 7 days, cumulative) to get 12 points as specified; keep the own-row placement
 (the admission is reasonable, but record it in the spec's revision log so the frozen contract and the
@@ -273,7 +273,7 @@ argument the comment demands, leaving 3 lines of headroom. The budget still pass
 gate is green while its own stated process was skipped.
 
 Fix: re-measure honestly (1247 → measured-plus-30 = 1277 → round to 1300) and rewrite the comment to
-name the chart rules as the second raise. `WORKFLOW.md`'s "实测 + 30 取整 + 理由注释" rule is satisfied
+name the chart rules as the second raise. `WORKFLOW.md`'s "measured + 30 round up + rationale comment" rule is satisfied
 in form only if the measured figure matches the committed file.
 
 ### M9. Dead CSS left by the rewrite
@@ -311,10 +311,10 @@ These assert the shape of the source, not behaviour. Quoted verbatim:
 - `test/panel-ui.test.js:401,658` — `assert.equal(byClass(tree,'mem-stamps').length, 0)` — proves a class was removed, not that status is shown; the `mem-comp-status` assertion next to it (`:402-406`) is the real one.
 - `test/panel-ui.test.js:642-651` — the remainder test recomputes the expected label with the implementation's own `total − shown` formula, so it cannot catch I2 (it asserts the arithmetic, not the semantics).
 
-`CHANGELOG.md` claims not covered by the tests: §6.5's "<title> 且含日期与数值" (I5 — no test reads the
-title text); §6.5's "空格子 aria-hidden" (M4 — no assertion); §6.6's 320/375px and `clientWidth ≥ 280`
+`CHANGELOG.md` claims not covered by the tests: §6.5's "<title> with date and value" (I5 — no test reads the
+title text); §6.5's "void cells aria-hidden" (M4 — no assertion); §6.6's 320/375px and `clientWidth ≥ 280`
 (no viewport test exists; the CHANGELOG itself says the 320px capture was "not retaken" after the
-spacing fix); §6.7's backend parity on a host without sqlite (M11); the "3 段上限" phrase repeated in
+spacing fix); §6.7's backend parity on a host without sqlite (M11); the "3-segment cap" phrase repeated in
 both CHANGELOG entries (I4). The CHANGELOG's "Verified: … 32 pass" counts are accurate at `b36d02a` —
 I re-ran the three suites — but a passing count is not the same claim as the six behaviours above.
 
@@ -322,10 +322,10 @@ I re-ran the three suites — but a passing count is not the same claim as the s
 
 ## What is good
 
-- **The user's four requirements are genuinely met**, not approximated. 检索 is not a tab; the strip is
+- **The user's four requirements are genuinely met**, not approximated. Search is not a tab; the strip is
   flex with real overlap (`client.js:94-97`) and the active leaf's `border-bottom-color:bg-base` merge;
   the search box is shell chrome above the strip and survives every tab (`client.js:1130-1137`); and
-  概览 leads with charts, not prose (`memory-panel.js:924-936` orders kpi → heat → flow → composition →
+  Overview leads with charts, not prose (`memory-panel.js:924-936` orders kpi → heat → flow → composition →
   ranking → recent).
 - **One derived status, one render site** survived the SearchView rewrite. `statusKind`
   (`memory-panel.js:1137-1147`) is computed once and rendered once through `SearchStatus`
@@ -366,7 +366,7 @@ I re-ran the three suites — but a passing count is not the same claim as the s
   path, and `test/panel-ui.test.js:660-676` proves a null payload draws the KPI band and no hollow grid.
   Empty-state handling is right too: an all-zero window prints a sentence, not twelve zero bars.
 - **Feature detection rather than assumption** (`panel-route.js:385-417`): a pre-v0.4 index answers
-  `null` instead of failing the 概览 read, and both the absent-method and throwing-method cases are
+  `null` instead of failing the Overview read, and both the absent-method and throwing-method cases are
   tested. This is the correct two-halves-upgrade-independently posture.
 - **`health` gaining `project`** (`panel-route.js:419-423`) is a real bug fix with the reasoning
   recorded and a route-level assertion (`panel-route.test.js:1358-1366`) — the header would otherwise

@@ -356,7 +356,7 @@ test('a delegated session gets the memory directive once, after its first full b
   )
   assert.equal(directive.source.kind, RECALL_SOURCE.kind)
   assert.match(directive.content[0].text, /mem_search/)
-  assert.match(directive.content[0].text, /记忆里没有记录/)
+  assert.match(directive.content[0].text, /memory has no record/)
   assert.match(directive.content[0].text, /mem_read/)
 
   const second = await h.preStep(agent)
@@ -567,7 +567,7 @@ test('a searched turn with no memory gets one explicit miss notice per session',
   })
   const miss = promptMaps(second).filter((message) => message.source?.trigger === 'miss')
   assert.equal(miss.length, 1, 'the miss notice rides the quiet step')
-  assert.match(miss[0].content[0].text, /未在项目记忆中检索到/)
+  assert.match(miss[0].content[0].text, /No project memory directly related/)
   assert.match(miss[0].content[0].text, /mem_search/)
   const third = await h.preStep(agent, undefined, undefined, {
     messages: [prompt('human-3')],
@@ -605,7 +605,7 @@ test('a weak hint line is a map, so no miss notice follows it', async (t) => {
   })
   const maps = promptMaps(second)
   assert.equal(maps.length, 1)
-  assert.match(maps[0].content[0].text, /弱匹配/)
+  assert.match(maps[0].content[0].text, /Weak match/)
   assert.equal(maps[0].source.trigger, undefined, 'a weak map is not a miss notice')
 })
 
@@ -821,8 +821,8 @@ test('an unbound repository never opens the index, and is told once how to enabl
   const text = messages[0].content[0].text
   assert.ok(text.includes('mem_admin(action="bind", mode="local")'), 'the enable call is named')
   assert.ok(text.includes(CWD), 'the directory in question is named')
-  assert.ok(text.includes('暂不启用'), 'declining is offered as a real answer')
-  assert.ok(!text.includes('项目绑定'), 'a notice is not a brief')
+  assert.ok(text.includes('Not now'), 'declining is offered as a real answer')
+  assert.ok(!text.includes('Project binding'), 'a notice is not a brief')
 
   for (let step = 0; step < 3; step += 1) {
     const later = await h.preStep(agent)
@@ -870,7 +870,7 @@ test('a session whose recorded directory is gone is told so, not left to lose me
   const [message] = recalled(decision)
   assert.equal(typeof message, 'object')
   assert.ok(message.content[0].text.includes('/old/machine/project'))
-  assert.ok(message.content[0].text.includes('已不存在'))
+  assert.ok(message.content[0].text.includes('no longer exists'))
   assert.equal(h.calls.buildBrief.length, 0)
 })
 
@@ -1313,7 +1313,7 @@ test('an unopenable index injects one status-bearing message, never an empty dec
     'the status is appended to the real decision, not a blank one',
   )
   const text = injected[0].content[0].text
-  assert.match(text, /记忆索引当前不可用/)
+  assert.match(text, /Memory index unavailable/)
   assert.match(text, /ENOTDIR/, 'the caught reason is the diagnostic')
   assert.ok([...text].length <= BUDGET)
   assert.equal(injected[0].source.form, 'recall')
@@ -1341,7 +1341,7 @@ test('the unavailable status stays inside the budget, dropping the reason when i
   assert.equal(recalled(first).length, 1)
   const text = message.content[0].text
   assert.ok([...text].length <= 120, 'the status line is budget-checked like every other injection')
-  assert.match(text, /记忆索引当前不可用/)
+  assert.match(text, /Memory index unavailable/)
   assert.ok(!text.includes('xxxx'), 'an over-long reason is dropped rather than truncated mid-line')
 })
 

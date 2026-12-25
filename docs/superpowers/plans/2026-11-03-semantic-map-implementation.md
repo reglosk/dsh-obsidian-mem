@@ -2218,7 +2218,7 @@ git commit -m "feat(graph-semantic): add the overlay model, painter and card"
 
 **Interfaces:**
 - Consumes: `lib/graph-semantic.js` (dynamic import by URL), renderer `setLayout`/`setOverlay`/`locate`, settings `layout`/`semanticEdges`, route `semantic`/`recall`/`explain`/`neighbors`.
-- Produces: a "布局 / Layout" control in the graph controls; semantic map fetched once per graph view; recall polled only while the graph tab is visible; card mounted under the canvas; no new tab and no change to `MEMORY_VIEWS`.
+- Produces: a "Layout" control in the graph controls; semantic map fetched once per graph view; recall polled only while the graph tab is visible; card mounted under the canvas; no new tab and no change to `MEMORY_VIEWS`.
 
 - [ ] **Step 1: Write the failing source-shape assertions** (append to `test/panel-client.test.js`)
 

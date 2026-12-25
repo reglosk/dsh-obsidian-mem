@@ -1,4 +1,4 @@
-# 记忆面板 v0.4 图表化 — 独立复核（第 2 轮，只读）
+# Memory panel v0.4 charts — independent re-review (round 2, read-only)
 
 **Range:** `aabadae` plus the uncommitted working-tree diff — 9 files, +804/−144, no
 commits (`git log aabadae..HEAD` is empty by construction). Untracked run records:
@@ -26,7 +26,7 @@ the record's numbers (196/196 checks, heat grid `clientWidth` 292 at a true emul
 tests I could falsify by mutation, and M11's silent no-op is now a reported skip in
 both files. But I cannot sign this off as-is: (1) the new flow-bar `<title>` names an
 ISO week the bar itself does not cover — the bar is a trailing seven-day chunk, so the
-fixture's "32 周" bar aggregates 2026-08-07..13, four of whose seven days are ISO week
+fixture's "week 32" bar aggregates 2026-08-07..13, four of whose seven days are ISO week
 33 — which is the I1/I2 printed-number-vs-picture defect in the one annotation M7
 was meant to fix; (2) the M10 "guard" is still a frozen literal that only reads
 `lib/client.js`, so it cannot fail when the views add or rename a class, and the
@@ -144,11 +144,11 @@ quotes) and the wave's own extra items.
 | **extra — host token** `--dsw-font-xs-regular-13` → `--dsw-font-xs-13` + measured allowlist | **PASS** | `lib/client.js:203`; guard `test/panel-client.test.js:453-525`; independently measured 405 defined names / 0 retired-token matches / used set == the 24-name allowlist and all 24 host-defined |
 | **extra — budget comments 2839/2010/1262** | **PASS (figures)** | measured exactly; comments at `test/architecture.test.js:686-690`, `:700-712`, `:755-758`; the history/rounding prose in two of them is M-2 |
 | **I1** heat map draws the whole window | **PASS** | `lib/memory-panel.js:454-475` (no `slice(-12)`; columns from the calendar); asserted `test/panel-ui.test.js:516-527,553-569`; capture 13 columns / 84 data / 7 void |
-| **I2** remainder counts tags | **PASS** | `lib/index-db.js:1169-1173` `distinct`; `lib/memory-panel.js:682-686,710`; `test/panel-ui.test.js:755-785` (ten tags × five, total 50, distinct 10, "另有 2 个标签") |
+| **I2** remainder counts tags | **PASS** | `lib/index-db.js:1169-1173` `distinct`; `lib/memory-panel.js:682-686,710`; `test/panel-ui.test.js:755-785` (ten tags × five, total 50, distinct 10, "another 2 tags") |
 | **I3** one fallback request, notice carried | **PASS** | `lib/memory-panel.js:1166-1195` report-only when composed; `:1204-1216` carried notice; `test/panel-ui.test.js:1257-1308` asserts 2 requests after the shell re-render, notice visible then replaced by results |
-| **I4** three real composition segments | **PASS** | `lib/memory-panel.js:829-842` cap/其他, `:860-881` distinct tints; `test/panel-ui.test.js:787-849` (seven types, 3 segments, 3 distinct classes) |
+| **I4** three real composition segments | **PASS** | `lib/memory-panel.js:829-842` cap/other, `:860-881` distinct tints; `test/panel-ui.test.js:787-849` (seven types, 3 segments, 3 distinct classes) |
 | **I5** cell reading date · value | **PASS** | `lib/memory-panel.js:512-525` `title` + `aria-label` + `mem-sr`, no inert child; asserted `test/panel-ui.test.js:537-548`; capture 84/84 |
-| **I6** `onClose` honoured | **PASS (code)** | `lib/client.js:1113` passes it; `lib/memory-panel.js:1341-1351` renders 返回 and calls it. My probe: 1 button when passed, calls the callback, absent when not. No automated test — M-4 |
+| **I6** `onClose` honoured | **PASS (code)** | `lib/client.js:1113` passes it; `lib/memory-panel.js:1341-1351` renders Back and calls it. My probe: 1 button when passed, calls the callback, absent when not. No automated test — M-4 |
 | **I7** one owner for `limit` | **PASS (code)** | `lib/client.js:1078-1080,1112`; `lib/memory-panel.js:1374-1383` reports upward. My probe: `onLimit(50)` fires and no extra request is sent; standalone fallback unchanged. No automated test — M-4 |
 
 ## Critical
@@ -215,7 +215,7 @@ Fix (pick one, and move the test with it):
 - label the covered range instead of the week: `'8/7–8/13 · 新建 3 · 更新 2'` and
   record the deviation from §3.4 item 3 in the spec revision log; or
 - group by ISO-week boundaries (the last bar is the current partial week) and derive
-  the window/bar count from the grouping, so "WW 周" is true; or
+  the window/bar count from the grouping, so "WW week" is true; or
 - truncate the activity window server-side to whole ISO weeks ending on the last
   complete week (the review's own alternative for I1) and say so in the flow meta.
 Either way the assertion at `test/panel-ui.test.js:623-624` must be re-derived from
@@ -318,7 +318,7 @@ grouping direction observable.
 
 ### M-3. The `heatmap()` header comment is stale in the same function the wave edited
 
-`lib/memory-panel.js:441` says "活动热度图: 12 columns × 7 rows of 6px squares", and
+`lib/memory-panel.js:441` says "activity heat map: 12 columns × 7 rows of 6px squares", and
 `:443` repeats "A 6px square". The code deliberately draws 13 columns when the window
 is unaligned (`:454-459`) and the CSS now scales cells (measured `rectWidth` 20.61 at
 320px). task-7 fixed only the `<title>` sentence (:446-448); the header still
@@ -331,14 +331,14 @@ the 24px floor" — and this is exactly the comment-vs-code class M2/M8 exist fo
 `test/panel-client.test.js:737-746` pins `SearchView`'s props as
 `sessionId, query, scope, type, status, limit, visible, onClose` — it omits
 `onFilter` and `onLimit`, the two callbacks the single-owner model (and I6/I7) depend
-on. `grep -rn onLimit test/` returns nothing; no test renders the 返回 button or
-clicks it. I verified both paths by probe (返回 appears and calls `onClose`; with
-`onLimit` wired, 显示更多 reports 50 and sends no request), so the code is right, but a
+on. `grep -rn onLimit test/` returns nothing; no test renders the Back button or
+clicks it. I verified both paths by probe (Back appears and calls `onClose`; with
+`onLimit` wired, Show more reports 50 and sends no request), so the code is right, but a
 regression that dropped either prop would keep the suite green.
 
 Fix: add `onFilter` and `onLimit` to the `:737` list, and add two assertions to
 `test/panel-ui.test.js`: with `onClose` passed, `byText(tree,'返回')[0].props.onClick()`
-calls it (and no 返回 without it); with `onLimit` passed, clicking 显示更多 calls it
+calls it (and no Back without it); with `onLimit` passed, clicking Show more calls it
 with 50 and leaves the request count unchanged. These are 6 lines each and they pin
 the two behaviours the round-1 CHANGELOG claims are fixed.
 

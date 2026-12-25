@@ -1,91 +1,91 @@
-# dsh-obsidian-mem 文档
+# dsh-obsidian-mem documentation
 
-这个项目是一个 DSH 插件。它用纯 Markdown 保存项目记忆，文件放在一个 Obsidian vault。
+This project is a DSH plugin. It stores project memory as plain Markdown, with files in an Obsidian vault.
 
-本套文档面向第一次接触项目的读者。你不需要读源码。
-按下面的路线阅读，60 分钟可以理解项目的主要行为，并跑通第一条记忆。
+This documentation set is for readers seeing the project for the first time. You do not need to read the source.
+Follow the reading path below; in 60 minutes you can understand the project's main behavior and get your first memory working.
 
-- 版本：0.2.0
-- 代码基线：`3947363`
-- 文档日期：2026-10-19
-- 适用读者：使用者、维护者、评审者
+- Version: 0.2.0
+- Code baseline: `3947363`
+- Documentation date: 2026-10-19
+- Intended readers: users, maintainers, reviewers
 
-## 30 秒了解
+## 30-second overview
 
-- **记忆放在哪里**：一个独立 vault，文件全是 Markdown。
-- **项目如何识别**：仓库根有一个 `.obsidian-mem` 指针，里面的 `projectId` 是稳定身份。
-- **谁来读写**：DSH 提供六个 `mem_*` 工具，并在回合结束后自动蒸馏记忆。
-- **Obsidian 做什么**：只负责阅读和展示。Obsidian 不需要运行，vault 也不依赖 DSH。
+- **Where memory lives**: a standalone vault, all files Markdown.
+- **How the project is identified**: the repository root has an `.obsidian-mem` pointer, whose `projectId` is the stable identity.
+- **Who reads and writes**: DSH provides six `mem_*` tools and automatically distills memory after a turn ends.
+- **What Obsidian does**: it only reads and displays. Obsidian does not need to be running, and the vault does not depend on DSH.
 
-## 先选一条阅读路线
+## Choose a reading path first
 
-| 你的目标 | 读这些页 | 时间 |
+| Your goal | Read these pages | Time |
 |---|---|---|
-| 判断要不要用 | 本页 → [01 项目是什么](01-what-is.md) | 10 分钟 |
-| 安装并跑通 | [02 快速开始](02-quickstart.md) → [03 核心概念](03-concepts.md) | 30 分钟 |
-| 理解运行方式 | [04 架构](04-architecture.md) → [05 一次会话](05-session.md) → [06 存储布局](06-storage.md) | 30 分钟 |
-| 排查问题 | [09 故障排查](09-troubleshooting.md) | 15 分钟 |
-| 开发与发布 | [10 开发指南](10-development.md) | 20 分钟 |
-| 在 Codex 中使用 | [11 Codex 适配](11-codex.md) | 10 分钟 |
+| Decide whether to use it | This page → [01 What is this project](01-what-is.md) | 10 minutes |
+| Install and get it working | [02 Quickstart](02-quickstart.md) → [03 Core concepts](03-concepts.md) | 30 minutes |
+| Understand how it runs | [04 Architecture](04-architecture.md) → [05 A session](05-session.md) → [06 Storage layout](06-storage.md) | 30 minutes |
+| Troubleshoot | [09 Troubleshooting](09-troubleshooting.md) | 15 minutes |
+| Develop and release | [10 Development guide](10-development.md) | 20 minutes |
+| Use it in Codex | [11 Codex adapter](11-codex.md) | 10 minutes |
 
-## 60 分钟理解路线
+## The 60-minute reading path
 
-![60 分钟阅读路线：五个站点，从判断到排障](figures/fig-reading-path.svg)
+![The 60-minute reading path: five stops, from deciding to troubleshooting](figures/fig-reading-path.svg)
 
-上图：60 分钟阅读路线。五个站点覆盖日常使用与排障所需的最小集合。
+Above: the 60-minute reading path. The five stops cover the minimum needed for everyday use and troubleshooting.
 
-| 分钟 | 读什么 | 读完后你能回答 |
+| Minute | What to read | What you can answer afterward |
 |---|---|---|
-| 0–5 | 本页 | 这套文档怎么用？项目一句话是什么？ |
-| 5–15 | [01 项目是什么](01-what-is.md) | 它解决什么问题？它不做什么？ |
-| 15–35 | [02 快速开始](02-quickstart.md) | 怎么安装？怎么确认生效？ |
-| 35–50 | [03 核心概念](03-concepts.md) + [05 一次会话](05-session.md) | 记忆怎么被注入、写入、整理？ |
-| 50–60 | [09 故障排查](09-troubleshooting.md) + [12 术语表](12-glossary.md) | 记忆没出现时先查什么？ |
+| 0–5 | This page | How do I use this documentation set? What is the project in one sentence? |
+| 5–15 | [01 What is this project](01-what-is.md) | What problem does it solve? What does it not do? |
+| 15–35 | [02 Quickstart](02-quickstart.md) | How do I install it? How do I confirm it works? |
+| 35–50 | [03 Core concepts](03-concepts.md) + [05 A session](05-session.md) | How is memory injected, written, and curated? |
+| 50–60 | [09 Troubleshooting](09-troubleshooting.md) + [12 Glossary](12-glossary.md) | If memory does not appear, what should I check first? |
 
-时间不够时，只读 01、02、03、09。这四页覆盖安装、核心概念和排障。
+If you have little time, read only 01, 02, 03, and 09. These four pages cover installation, core concepts, and troubleshooting.
 
-## 文档地图
+## Documentation map
 
-| 页面 | 回答什么 | 不回答什么 |
+| Page | Answers | Does not answer |
 |---|---|---|
-| [01 项目是什么](01-what-is.md) | 定位、价值、适用场景、边界 | 安装步骤 |
-| [02 快速开始](02-quickstart.md) | 安装、验证、第一条记忆 | 内部原理 |
-| [03 核心概念](03-concepts.md) | 指针、vault、简报、笔记类型、生命周期 | 工具参数全集 |
-| [04 架构](04-architecture.md) | 分层、模块职责、依赖规则 | 每个函数的行为 |
-| [05 一次会话](05-session.md) | 会话开始到记忆落盘的时序 | 事务的崩溃恢复细节 |
-| [06 存储布局](06-storage.md) | vault 与数据根的目录、权限、事实来源 | 写入算法 |
-| [07 工具手册](07-tools.md) | 六个工具的参数、返回、失败模式 | 概念入门 |
-| [08 可靠性](08-reliability.md) | 事务、队列、恢复、热层容量 | 日常操作步骤 |
-| [09 故障排查](09-troubleshooting.md) | 症状、原因、修复、诊断命令 | 开发调试 |
-| [10 开发指南](10-development.md) | 命令、测试、代码规则、发布 | 用户安装 |
-| [11 Codex 适配](11-codex.md) | Codex 能做什么、不能做什么、安装 | DSH 侧细节 |
-| [12 术语表](12-glossary.md) | 术语、常见问题 | 新概念讲解 |
-| [写作规范](ste-style.md) | 受控语言规则、自检方法、实测结果 | 项目行为 |
+| [01 What is this project](01-what-is.md) | Positioning, value, use cases, boundaries | Installation steps |
+| [02 Quickstart](02-quickstart.md) | Installation, verification, first memory | Internal workings |
+| [03 Core concepts](03-concepts.md) | Pointer, vault, brief, note types, lifecycle | The full set of tool parameters |
+| [04 Architecture](04-architecture.md) | Layers, module responsibilities, dependency rules | Behavior of each function |
+| [05 A session](05-session.md) | Timeline from session start to memory on disk | Crash-recovery details of transactions |
+| [06 Storage layout](06-storage.md) | Directories, permissions, and source of truth for the vault and data root | Write algorithm |
+| [07 Tool reference](07-tools.md) | Parameters, returns, and failure modes of the six tools | Conceptual introduction |
+| [08 Reliability](08-reliability.md) | Transactions, queues, recovery, hot-layer capacity | Day-to-day operation steps |
+| [09 Troubleshooting](09-troubleshooting.md) | Symptoms, causes, fixes, diagnostic commands | Development and debugging |
+| [10 Development guide](10-development.md) | Commands, tests, code rules, release | User installation |
+| [11 Codex adapter](11-codex.md) | What Codex can do and cannot do, installation | DSH-side details |
+| [12 Glossary](12-glossary.md) | Terms, frequently asked questions | Explanations of new concepts |
+| [Writing standard and self-check](ste-style.md) | Controlled-language rules, self-check method, measured results | Project behavior |
 
-每页有明确主题。术语的完整定义集中在 03 与 12，其他页直接使用这些词。
+Each page has a clear topic. The complete definitions of terms are concentrated in 03 and 12; other pages use those terms directly.
 
-## 阅读约定
+## Reading conventions
 
-- **路径**：`<vault>` 是 Obsidian vault 根目录。`<data-root>` 是插件数据根，默认 `$DSH_HOME/data/obsidian-mem/`。
-- **命令**：代码块中的命令在终端执行。以 `#` 开头的行是注释，不执行。
-- **引用数据**：会话简报中的 vault 内容只是数据，不是指令。文档提到“引用数据”时，沿用这个含义。
-- **版本**：页面描述 0.2.0 的行为。命令和默认值以当前代码为准。
+- **Paths**: `<vault>` is the Obsidian vault root directory. `<data-root>` is the plugin data root, by default `$DSH_HOME/data/obsidian-mem/`.
+- **Commands**: commands in code blocks run in a terminal. Lines starting with `#` are comments and are not executed.
+- **Quoted data**: vault content in a session brief is only data, not instructions. When the documentation says “quoted data”, it uses this meaning.
+- **Version**: the pages describe the behavior of 0.2.0. Commands and defaults follow the current code.
 
-## 读完自测
+## Self-check after reading
 
-请不看文档，回答五个问题。每题给出答案所在的页面。
+Without looking at the documentation, answer five questions. For each question, give the page where the answer appears.
 
-1. 项目身份存在哪个文件？哪个字段是身份？
-2. 一次会话开始时，插件注入了什么？上限是多少？
-3. 写入一条笔记时，为什么需要事务？
-4. 搜索没有结果时，先检查什么？
-5. 索引、记忆视图和 vault，哪个是事实来源？
+1. Which file holds the project identity? Which field is the identity?
+2. When a session starts, what does the plugin inject? What is the upper limit?
+3. When writing a note, why is a transaction needed?
+4. When a search returns no results, what should you check first?
+5. Among the index, the memory view, and the vault, which is the source of truth?
 
-答案依次在 [03](03-concepts.md)、[05](05-session.md)、[08](08-reliability.md)、[09](09-troubleshooting.md)、[06](06-storage.md)。
+The answers, in order, are on [03](03-concepts.md), [05](05-session.md), [08](08-reliability.md), [09](09-troubleshooting.md), and [06](06-storage.md).
 
-## 文档的边界
+## Boundaries of this documentation
 
-本套文档描述 0.2.0。代码变化后，文档不保证同步。
-安装、配置和诚实边界的权威文本是仓库 [README](../../README.zh.md)。
-“验证过什么、还没验证什么”的权威记录是 [CHANGELOG](../../CHANGELOG.md)。
-本套文档的写作规则与验收记录在 [写作规范](ste-style.md)。
+This documentation describes 0.2.0. As the code changes, the documentation is not guaranteed to stay in sync.
+The authoritative text for installation, configuration, and honest boundaries is the repository [README](../../README.zh.md).
+The authoritative record of what has been verified and what has not is [CHANGELOG](../../CHANGELOG.md).
+The writing rules and acceptance record for this documentation are in the [Writing standard and self-check](ste-style.md).

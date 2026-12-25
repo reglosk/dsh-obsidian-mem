@@ -188,7 +188,7 @@ test('same-title variants with identical visible prefixes must be flagged, not m
   for (const n of [10, 100])
     await add('variant' + n, 'Parallel jobs', 'shared prefix '.repeat(30) + 'max ' + n)
   const r = await ask('Parallel jobs')
-  assert.match(r.text, /同名/)
+  assert.match(r.text, /Same title/)
   assert.match(r.text, /variant10\.md/)
   assert.match(r.text, /variant100\.md/)
   assert.doesNotMatch(r.text, /shared prefix/)
@@ -204,7 +204,7 @@ test('an overdue review is signalled before using the claim, without touching th
   const p = join(folder, 'review.md')
   const bytes = await readFile(p)
   const r = await ask('Runbook revision')
-  assert.match(r.text, /待复查/)
+  assert.match(r.text, /Review due/)
   assert.match(r.text, /2001-02-03/)
   assert.deepEqual(await readFile(p), bytes)
 })
@@ -262,7 +262,7 @@ test('a weaker verified variant still prevents one-sided injection', async () =>
     prompt: 'Check maximum allowed rate for project exports',
     search: async () => hits,
   })
-  assert.match(result.text, /同名/)
+  assert.match(result.text, /Same title/)
   assert.doesNotMatch(result.text, /Allowed/)
 })
 test('an absent vault never turns an unverified dense row into an automatic excerpt', async () => {

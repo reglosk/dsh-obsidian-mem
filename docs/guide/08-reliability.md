@@ -1,200 +1,194 @@
-# 08 可靠性
+# 08 Reliability
 
-这页解释三件事：
+This page explains three things:
 
-- 一次写入如何保证全有或全无。
-- 崩溃后如何恢复。
-- 蒸馏与整理失败时，任务去哪里。
+- How one write is guaranteed to be all-or-nothing.
+- How to recover after a crash.
+- Where tasks go when distillation or curation fails.
 
-## 为什么需要事务
+## Why transactions are needed
 
-一次笔记写入不只改一个文件。
-它可以同时修改：
+A single note write changes more than one file.
+It can change all of these at once:
 
-- 新笔记
-- 旧笔记的 `status`
-- 项目 `index.md`
-- 共享注册表 `_meta/registry.md`
-- 回执 `_meta/log.md`
+- The new note
+- The old note's `status`
+- The project `index.md`
+- The shared registry `_meta/registry.md`
+- The receipt `_meta/log.md`
 
-如果进程在中间死掉，vault 会留下半条事实。
-下一个会话会把半条事实当成真的。
+If the process dies halfway, the vault is left with half a fact.
+The next session treats the half fact as true.
 
-事务引擎解决这个问题。
-所有 vault 内容修改都经过 `lib/transaction.js`。
+The transaction engine solves this.
+All vault content changes go through `lib/transaction.js`.
 
-## 写入路径
+## Write path
 
-![图 4：一次写入的事务阶段。回执是提交点，索引在提交后更新](figures/fig-write-path.svg)
+![Figure 4: transaction stages of one write. The receipt is the commit point; the index updates after commit](figures/fig-write-path.svg)
 
-图 4：写入事务。编号是执行顺序，第二行从右向左继续。
+Figure 4: write transaction. Numbers are execution order; the second row continues right to left.
 
-| 阶段 | 做什么 | 失败时 |
+| Stage | What it does | On failure |
 |---|---|---|
-| PREPARE | 读取目标、计算最终字节、写清单、暂存临时文件、快照旧内容 | 删除暂存，vault 不变 |
-| APPLY | 新建用 `link` 发布，更新先校验哈希再用 `rename` | 回滚已发布目标 |
-| COMMIT | 保存机器回执，清单标记 `committed`，再通知索引 | 索引失败不回滚写入 |
-| ROLLBACK | 仅在当前字节仍等于本次写入的哈希时恢复 | 外部编辑保留，转人工 |
+| PREPARE | Reads targets, computes final bytes, writes the manifest, stages temporary files, snapshots old content | Deletes staging; the vault is unchanged |
+| APPLY | New files are published with `link`; updates verify the hash and then use `rename` | Rolls back published targets |
+| COMMIT | Saves the machine receipt, marks the manifest `committed`, then notifies the index | An index failure does not roll back the write |
+| ROLLBACK | Restores only when the current bytes still equal this write's hash | External edits are kept and go to manual repair |
 
-关键点：
+Key points:
 
-- 回执是最后一个目标。`steps.receipted` 是提交点。
-- 提交点之前失败，整个事务回滚。
-- 提交点之后失败，vault 已经生效，索引可以重建。
-- 新建文件用硬链接（link）发布，避免覆盖同时出现的文件。
-- 更新文件先重新读取并校验哈希，再替换。
+- The receipt is the last target. `steps.receipted` is the commit point.
+- A failure before the commit point rolls back the whole transaction.
+- A failure after the commit point leaves the vault in effect; the index can be rebuilt.
+- New files are published with a hard link (`link`) to avoid overwriting a file that appears at the same time.
+- Updated files are re-read and hash-verified before replacement.
 
-## 锁
+## Lock
 
-写入前先取整仓锁。
+A whole-vault lock is taken before a write.
 
-| 项目 | 值 |
+| Item | Value |
 |---|---|
-| 锁范围 | 整个 vault |
-| 锁键 | `sha256(realpath(vault))` |
-| 默认等待 | 15000 毫秒 |
-| 轮询间隔 | 20 毫秒 |
-| 抢占 | 只有记录的进程已不存在时才打破 |
-| 可重入 | 否 |
+| Lock scope | The whole vault |
+| Lock key | `sha256(realpath(vault))` |
+| Default wait | 15000 milliseconds |
+| Poll interval | 20 milliseconds |
+| Preemption | The lock is broken only when the recorded process no longer exists |
+| Reentrant | No |
 
-锁文件在 `<data-root>/locks/`。
-它只约束本插件。Obsidian 和外部编辑器不理会它。
-所以每次替换前都要重新校验哈希。
+The lock file is in `<data-root>/locks/`.
+It constrains only this plugin. Obsidian and external editors ignore it.
+So every replacement re-verifies the hash.
 
-同一进程嵌套获取锁会死锁。
-代码路径不得嵌套调用 `withVaultLock`。
+Nested lock acquisition in the same process deadlocks.
+Code paths must not call `withVaultLock` in a nested way.
 
-## 崩溃恢复
+## Crash recovery
 
-恢复在每一次新写入之前运行，并且持同一把锁。
-恢复不是 `try/catch`，而是按清单状态走：
+Recovery runs before every new write and holds the same lock.
+Recovery is not `try/catch`; it follows the manifest state:
 
-1. 回执已持久：向前完成提交。
-2. 目标已发布但未提交：回滚。
-3. 只写了暂存：丢弃暂存。
+1. The receipt is durable: finish committing forward.
+2. A target was published but not committed: roll back.
+3. Only staging was written: discard staging.
 
-如果崩溃期间有人外部编辑了文件，两个版本都会保留。
-事务转为 `needs-manual-repair`。
-在人工解决之前，后续自动写入会被阻止。
+If someone edited a file externally during the crash, both versions are kept.
+The transaction becomes `needs-manual-repair`.
+Until a person resolves it, later automatic writes are blocked.
 
-这是一次有意的停机。
-插件不会猜哪一版是对的。
+This is a deliberate stop.
+The plugin does not guess which version is correct.
 
-## 读取失败
+## Read failures
 
-读取失败不等于空文件。
+A read failure is not an empty file.
 
-以下情况会暂停操作并报告：
+The following pause operations and report:
 
 - `EDEADLK`
-- 其他瞬时 I/O 错误
-- macOS 按需下载的占位符特征
+- Other transient I/O errors
+- macOS on-demand download placeholder characteristics
 
-插件不会把读不到的文件当成空文件覆盖。
-在云同步目录中，这个行为尤其重要。
+The plugin does not overwrite an unreadable file as if it were empty.
+In cloud-sync directories, this behavior matters especially.
 
-## 队列
+## Queue
 
-回合结束后，job 进入 `<data-root>/pending/`。
-每个 job 是一个 JSON 文件，权限 `0600`。
+After a turn ends, the job goes into `<data-root>/pending/`.
+Each job is a JSON file with mode `0600`.
 
-![图 5：蒸馏 job 的状态。失败是终态，延迟不是](figures/fig-job-states.svg)
+![Figure 5: states of a distillation job. Failure is terminal; deferral is not](figures/fig-job-states.svg)
 
-图 5：job 状态。deferred 会重试，failed 需要显式重试。
+Figure 5: job states. `deferred` retries; `failed` requires an explicit retry.
 
-| 状态           | 含义         | 会继续吗       |
-| ------------ | ---------- | ---------- |
-| `pending`    | 等待空闲窗口     | 会          |
-| `deferred`   | 缺模型路由或项目绑定 | 会，每个空闲窗口重试 |
-| `distilling` | 正在调用模型     | 会          |
-| `failed`     | 达到最大尝试次数   | 只有显式重试     |
-
-默认 `maxRetries` 是 3。
-这里的 3 是总尝试次数：一次调用加两次指数退避（等待逐次变长）。
-达到上限后，job 变为终态 `failed`，并保留原始输出。
-
-`deferred` 不是失败。
-导入的会话没有模型路由，会一直停在 `deferred`，直到配置路由。
-
-## 模型输出的两道屏障
-
-模型返回的文本先落盘，再校验。
-
-| 状态 | 内容 | 用途 |
+| State | Meaning | Does it continue? |
 |---|---|---|
-| `raw-durable` | 完整原始输出 | 崩溃不丢模型的原话 |
-| `validated` | 通过证据校验的候选 | 可以进入写入 |
+| `pending` | Waiting for an idle window | Yes |
+| `deferred` | Missing model route or project binding | Yes, retried in each idle window |
+| `distilling` | Calling the model | Yes |
+| `failed` | Reached the maximum attempt count | Only an explicit retry |
 
-一旦存在 `validated`，它不可替换。
-再次写入相同内容是无操作。不同内容会被拒绝。
+The default `maxRetries` is 3.
+Here 3 is the total attempt count: one call plus two exponential backoffs (the wait grows each time).
+At the limit, the job becomes terminally `failed` and keeps the raw output.
 
-`too-many-items` 是整批拒绝，不是裁剪。
-把 `distill.maxItems` 调大后重试，会重新校验已保存的原始输出，不必再次调用模型。
+`deferred` is not a failure.
+An imported session with no model route stays `deferred` until a route is configured.
 
-## 整理提案
+## Two barriers for model output
 
-自动整理不会修改源笔记。
-疑似重复、需要取代的候选会停放在 `<data-root>/curation/proposals/`。
+Model-returned text is written to disk first, then validated.
 
-决定一条提案有三条路：
+| State | Content | Purpose |
+|---|---|---|
+| `raw-durable` | Complete raw output | A crash does not lose the model's exact words |
+| `validated` | Candidates that passed evidence validation | Can proceed to writing |
 
-1. **健康面板的待审阅队列**：预览渲染候选 Markdown，**批准…** 应用的正是这一条提案，
-   **拒绝…** 不改动笔记；只读 finding 只有 **忽略…**。
-2. **评审命令**（未改动，一次一条提案）：
+Once `validated` exists, it is immutable.
+Writing the same content again is a no-op. Different content is rejected.
+
+`too-many-items` rejects the whole batch; it does not trim.
+After increasing `distill.maxItems` and retrying, the saved raw output is re-validated without calling the model again.
+
+## Curation proposals
+
+Automatic curation does not modify source notes.
+Candidates that look like duplicates or need to supersede another note are parked in `<data-root>/curation/proposals/`.
+
+There are three ways to decide a proposal:
+
+1. **The health panel's pending-review queue**: the preview renders the candidate Markdown, **Approve…** applies exactly this proposal, and **Reject…** leaves the note unchanged; a read-only finding has only **Dismiss…**.
+2. **The review command** (unchanged, one proposal at a time):
 
    ```sh
-   dsh-obsidian-mem-review --vault /绝对路径/vault <提案 id>
+   dsh-obsidian-mem-review --vault /absolute/path/vault <proposal id>
    ```
 
-   命令要求真实终端，并要求逐字输入 `apply <id>` 或 `reject <id>`。
-3. **自动审阅**：`autoReview: true`（默认）、`distill.provider` + `distill.model` 已
-   配置、且 DSH 宿主跑完自动整理回合时，插件最多判断 3 条待决定的可执行提案，判断前
-   先复核来源哈希；只有置信度 ≥ 0.8 的 `apply` / `reject` 生效，其余保持 pending。
-   手动扫描不触发这条路径；决定记录 `decidedBy: "auto"` 与模型 id，证据已变化的提案
-   会被 retire，而不是被应用。
+   The command requires a real terminal and the literal input `apply <id>` or `reject <id>`.
+3. **Automatic review**: when `autoReview: true` (the default), `distill.provider` + `distill.model` are configured, and the DSH host finishes an automatic curation turn, the plugin judges at most 3 executable proposals waiting for a decision, re-checking the source hash first; only `apply` / `reject` with confidence ≥ 0.8 take effect, and the rest stay pending. A manual scan does not trigger this path; the decision records `decidedBy: "auto"` and the model id, and proposals whose evidence has changed are retired rather than applied.
 
-`autoReview: false` 只关掉第三条路径；面板与命令照常可用。任何 `mem_admin` 动作都不能
-批准提案。一趟完整整理还会确定性地 retire 它检查过、且不再复现的 review-only finding。
+`autoReview: false` only turns off the third path; the panel and the command remain available as usual. No `mem_admin` action can approve a proposal. A full curation pass also deterministically retires review-only findings that it checked and that no longer reproduce.
 
-## 热层容量
+## Hot-layer capacity
 
-`_meta/hot.md` 默认上限 9000 字符。
-填充率超过 0.67 时，写入前先归档`已完成`条目。
+`_meta/hot.md` has a default limit of 9000 characters.
+When the fill ratio exceeds 0.67, `已完成` entries are archived before a write.
 
-归档后，原位置留下一行指针：
+After archiving, a pointer line is left in place:
 
 ```text
 - [hot-…] 已归档 → [[…/Docs/hot-archive|热记忆归档]]
 ```
 
-指针不是条目：
+Pointers are not entries:
 
-- 不会被再次归档。
-- 不会被注入简报。
-- 不参与条目计数。
+- They are not archived again.
+- They are not injected into the brief.
+- They do not count as entries.
 
-热层写满且没有可归档条目时，返回 `hot-over-capacity`。
+When the hot layer is full and has no entries to archive, it returns `hot-over-capacity`.
 
-不要手工编辑 `_meta/hot.md`。
-事务会校验读取时的字节，手工改动会导致 `hash-mismatch`。
+Do not edit `_meta/hot.md` by hand.
+The transaction verifies the bytes it read; manual edits cause `hash-mismatch`.
 
-恢复路径：
+Recovery path:
 
-1. `mem_admin(action="hot", operation="status")` 查看各区的数字。
-2. `mem_admin(action="hot", operation="compact")` 折叠指针并归档最旧条目。
+1. `mem_admin(action="hot", operation="status")` shows the numbers for each section.
+2. `mem_admin(action="hot", operation="compact")` folds pointers and archives the oldest entries.
 
-如果 compact 后仍然超限，调大 `hotCapacityChars`，再重启宿主。
+If it is still over the limit after compact, increase `hotCapacityChars` and restart the host.
 
-## 失败时的原则
+## Principles on failure
 
-- **失败关闭，不猜。** 返回错误码，保留现场。
-- **不丢候选。** 无法判断的候选写进 `Inbox/` 或提案队列。
-- **不覆盖外部修改。** 冲突转人工。
-- **缓存可重建。** 索引、记忆视图、图谱都不影响事实。
+- **Fail closed; do not guess.** Return an error code and preserve the scene.
+- **Do not lose candidates.** Candidates that cannot be decided are written to `Inbox/` or the proposal queue.
+- **Do not overwrite external edits.** Conflicts go to manual repair.
+- **Caches can be rebuilt.** The index, memory views, and graph do not affect the facts.
 
-## 下一步
+## Next
 
-你已知道写入与恢复如何工作。
-下一页按症状查问题。
+You now know how writes and recovery work.
+The next page looks up problems by symptom.
 
-下一页：[09 故障排查](09-troubleshooting.md)
+Next page: [09 Troubleshooting](09-troubleshooting.md)

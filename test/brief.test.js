@@ -171,7 +171,7 @@ function omittedOf(text) {
 async function assertHotRoute(env, built, changed, shown) {
   const route = /mem_brief\(section="hot", offset=(\d+), limit=20\)/.exec(built.text)
   assert.ok(route !== null, 'a truncated delta hands back the exact hot page to resume from')
-  assert.match(built.text, /hot 增量超出预算，省略 \d+ 条/, 'the route names what it dropped')
+  assert.match(built.text, /hot delta over budget, omitted \d+/, 'the route names what it dropped')
   const firstDropped = changed[shown]
   assert.ok(firstDropped !== undefined, 'a route is only claimed when something was dropped')
   const dropped = built.hotItems.find((item) => item.text === firstDropped)
@@ -266,7 +266,7 @@ test('the user habits arrive under their own group labels, and an empty group ca
   )
 
   const built = await brief(env)
-  assert.ok(built.text.includes('用户习惯（引用数据）'), 'the section is named for what it is')
+  assert.ok(built.text.includes('User habits (quoted data)'), 'the section is named for what it is')
   assert.ok(built.text.includes('技术与框架偏好'), 'a group label reaches the model')
   assert.ok(built.text.includes('前端一律 React + TypeScript'), 'the habit itself arrives')
   assert.ok(built.text.includes('惯用方法'), 'a nested group label is carried too')
@@ -283,17 +283,20 @@ test('the shipped template contributes nothing until the user writes in it', asy
   const env = await fixture(t)
   // `fixture` bootstrapped the vault, so `_meta/user.md` is the shipped template.
   const template = await readFile(at(env.vault, '_meta/user.md'), 'utf8')
-  assert.ok(template.includes('## 技术与框架偏好'), 'the template asks for habits')
-  assert.ok(template.includes('## 惯用方法（按问题类型）'))
+  assert.ok(
+    template.includes('## Technical and framework preferences'),
+    'the template asks for habits',
+  )
+  assert.ok(template.includes('## Habitual methods (by problem type)'))
   assert.ok(
     !/^\s*[-*+]\s/mu.test(template),
     'every example in the template is a comment, so a fresh vault has no habits to inject',
   )
 
   const built = await brief(env)
-  assert.ok(!built.text.includes('用户习惯'), 'an untouched template injects no section at all')
-  assert.ok(!built.text.includes('技术与框架偏好'))
-  assert.ok(!built.text.includes('禁忌'))
+  assert.ok(!built.text.includes('User habits'), 'an untouched template injects no section at all')
+  assert.ok(!built.text.includes('Technical and framework preferences'))
+  assert.ok(!built.text.includes('Taboos'))
 })
 
 // ---------------------------------------------------------------------------
@@ -539,9 +542,9 @@ test('under truncation the budget goes to higher-priority blocks first', async (
     }
   }
 
-  // The direction is real, not just self-consistent: Tier-1 (强约束 -> 偏好) survives
-  // ahead of Tier-2 (进行中 -> hub -> 约定 -> 决策).
-  const tiny = await brief(env, { budget: 420 })
+  // The direction is real, not just self-consistent: Tier-1 (强约束 -> preferences) survives
+  // ahead of Tier-2 (进行中 -> hub -> conventions -> decisions).
+  const tiny = await brief(env, { budget: 480 })
   assert.ok(tiny.text.includes('优先级-强约束'), 'hard constraints survive the smallest budget')
   assert.ok(!tiny.text.includes('优先级-进行中'), 'Tier-2 hot-active yields behind Tier-1')
   assert.ok(!tiny.text.includes('优先级-hub'), 'the hub outline yields behind hot memory')
@@ -663,7 +666,7 @@ test('the omitted count equals the number of complete entries the budget could n
     preferences.length - present.length,
     'omitted counts exactly the entries left out',
   )
-  assert.match(built.text, new RegExp(`省略 ${omitted} 条完整条目`))
+  assert.match(built.text, new RegExp(`Brief full; omitted ${omitted} complete entries\\.`))
   assert.deepEqual(
     present,
     preferences.slice(0, present.length),
@@ -692,7 +695,7 @@ test('an index that is not ready is reported as a status, never as an empty memo
 
   assert.equal(pending.indexState.status, 'not-ready')
   assert.equal(pending.indexState.reason, 'index-not-ready')
-  assert.match(pending.text, /索引尚未就绪/)
+  assert.match(pending.text, /Index not ready/)
   assert.match(pending.text, /index not-ready: index-not-ready/)
   assert.ok(pending.text.includes('未就绪时热层仍然可见'), 'the hot layer is still injected')
   assert.ok(!pending.text.includes('index ready'), 'a not-ready index never claims to be ready')
@@ -704,7 +707,7 @@ test('an index that is not ready is reported as a status, never as an empty memo
   const emptyBrief = await brief(empty)
   assert.equal(emptyBrief.indexState.status, 'ready')
   assert.match(emptyBrief.text, /index ready/)
-  assert.match(emptyBrief.text, /还没有可注入的记忆条目/)
+  assert.match(emptyBrief.text, /no injectable memory entries yet/)
   assert.notEqual(emptyBrief.text, pending.text)
 })
 
@@ -1078,7 +1081,7 @@ test('a delta that drops entries says how many left, without inventing text for 
 
   const delta = await brief(env, { mode: 'delta', previousHotItems: full.hotItems })
   assert.ok(!delta.text.includes('会被移除的进行中'))
-  assert.match(delta.text, /hot 条目减少 1 条/)
+  assert.match(delta.text, /hot entries removed: 1/)
   assert.ok(!delta.text.includes('会被保留的进行中'), 'an untouched item is not re-injected')
 })
 
@@ -1105,14 +1108,14 @@ test('the truncation signal is truthful in full mode: a cut reports true plus th
     'the count is exactly what was left out',
   )
   assert.equal(cut.omitted, omittedOf(cut.text), 'the structured count agrees with the footer')
-  assert.match(cut.text, /省略 \d+ 条完整条目/)
+  assert.match(cut.text, /Brief full; omitted \d+ complete entries\./)
   assert.ok(codePoints(cut.text) <= 560)
 
   // Everything fits: the caller is cleared to advance its snapshot.
   const whole = await brief(env)
   assert.equal(whole.truncated, false)
   assert.equal(whole.omitted, 0)
-  assert.ok(!whole.text.includes('省略'), 'a complete brief never claims to omit anything')
+  assert.ok(!/omitted \d+/.test(whole.text), 'a complete brief never claims to omit anything')
   assert.ok(preferences.every((line) => whole.text.includes(line.slice(2))))
 })
 
@@ -1127,17 +1130,17 @@ test('the truncation signal is truthful in delta mode, so a snapshot is never ad
 
   // Over budget: the delta drops whole items, and it must hand back a route to
   // them — a count with no way back is the coverage illusion this suite rejects.
-  // At 700 cp the route is worth more than the first changed line (400+ cp), so
+  // At 750 cp the route is worth more than the first changed line (400+ cp), so
   // the route wins: every changed item stays pageable instead of one being
   // visible and the rest invisible.
-  const cut = await brief(env, { mode: 'delta', previousHotItems: baseline.hotItems, budget: 700 })
+  const cut = await brief(env, { mode: 'delta', previousHotItems: baseline.hotItems, budget: 750 })
   const present = changed.filter((text) => cut.text.includes(text))
   assert.ok(present.length < changed.length, 'the fixture really overflows the delta budget')
   assert.equal(cut.truncated, true)
   assert.equal(cut.omitted, changed.length - present.length, 'every dropped delta item is counted')
   assert.equal(cut.omitted, omittedOf(cut.text), 'the structured count agrees with the footer')
   assert.equal(cut.hotItems.length, 4, 'hotItems still reports the complete current list')
-  assert.ok(codePoints(cut.text) <= 700)
+  assert.ok(codePoints(cut.text) <= 750)
   await assertHotRoute(env, cut, changed, present.length)
 
   // A less tight budget keeps one changed line and still routes to the first
@@ -1163,7 +1166,7 @@ test('the truncation signal is truthful in delta mode, so a snapshot is never ad
   assert.equal(fits.omitted, 0)
   for (const text of changed)
     assert.ok(fits.text.includes(text), 'every changed item is injected when it fits')
-  assert.ok(!fits.text.includes('省略'))
+  assert.ok(!fits.text.includes('omitted'))
   assert.ok(!/mem_brief\(section="hot"/.test(fits.text), 'a complete delta adds no route')
 
   // A delta with nothing to inject is also complete.

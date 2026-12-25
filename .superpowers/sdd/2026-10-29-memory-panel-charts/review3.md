@@ -1,4 +1,4 @@
-# 记忆面板 v0.4 图表化 — 独立复核（第 3 轮，只读）
+# Memory panel v0.4 charts — independent re-review (round 3, read-only)
 
 **Range:** `aabadae` plus the uncommitted working tree — 9 files, +1210/−170. HEAD is
 still `aabadae`; this review covers the fix wave for `review2.md` on top of it
@@ -88,7 +88,7 @@ Independent probes (in `/tmp`, no repository writes):
 4. **Mutation probes** (ten, in a `/tmp` copy of `lib/` + the two test files, each
    reverted): trailing seven-day chunks instead of calendar weeks, ordinal title,
    week number off by one, dropping the head column, a new view class, a renamed
-   view class, start-aligned sparkline resampling, the 返回 button removed, the
+   view class, start-aligned sparkline resampling, the Back button removed, the
    `onLimit` branch made to run its own read, and `.mem-view` padding changed to
    24px. Every one failed exactly the intended test; quoted examples:
    `✖ classes the views emit but the list does not guard: mem-heat-canvas`
@@ -115,7 +115,7 @@ search-input font and tooltip rendering remain unverified there.
 | **M-1** sparkline test mirrored the implementation's grouping | **CLOSED** | `test/panel-ui.test.js:747-792` hard-codes the 84-day cumulative series `[3,6,10,13,16,19,22,26,29,32,35,38]` (re-derived from the fixture rule; review2's illustration `3,6,9…36` was wrong and the report says so), and `:794-840` adds a 30-day window whose `[1,4,7,10,13]` distinguishes trailing from start-aligned grouping; mutations confirm. |
 | **M-2** two budget-comment figures wrong | **CLOSED** | `test/architecture.test.js:708-713` now says 2839 after / 2831 before (`aabadae`) / 2827 was `b36d02a`; `:760-765` says 1292 rounds to 1300 and the 1350 ceiling is deliberately kept. Measured 2839/2019/1262 today; aabadae's `lib/index-db.js` is 2831. |
 | **M-3** stale `heatmap()` header | **CLOSED** | `lib/memory-panel.js:438-450` now describes a calendar grid of square cells with the measured ~21px CSS size (capture: 20.61px at 320) and the real reading mechanism; no "6px square" claim remains. |
-| **M-4** no automated coverage for the I6/I7 callbacks | **CLOSED** | Prop list now includes `onFilter`/`onLimit` (`test/panel-client.test.js:810-811`); `test/panel-ui.test.js:1185-1203` pins 返回 exists iff `onClose` is wired and calls it, `:1205-1228` pins 显示更多 reports `onLimit(50)` and starts no read. Both mutations fail the intended test. |
+| **M-4** no automated coverage for the I6/I7 callbacks | **CLOSED** | Prop list now includes `onFilter`/`onLimit` (`test/panel-client.test.js:810-811`); `test/panel-ui.test.js:1185-1203` pins Back exists iff `onClose` is wired and calls it, `:1205-1228` pins Show more reports `onLimit(50)` and starts no read. Both mutations fail the intended test. |
 | **M-5** floor test hard-coded the padding | **CLOSED** | `test/panel-client.test.js:574-606` reads the `.mem-view` rule's horizontal padding from the panel CSS and derives the cap's upper bound from it; padding→24px fails with `cap 292, content box 272`. |
 | **M-6** blanket "every fix has a failing test" claim | **CLOSED** | `CHANGELOG.md:60-66` now scopes it to behavioural fixes, names the comment-only items as re-read (M3 against `lib/digest.js:200-202`), and calls out M10/M11 as measurement-proof; the round-1 entry's claim is left as committed history. |
 | **M-7** round-1 tail contradicted the round-2 intro | **CLOSED** | `CHANGELOG.md:54-58` now says that round left "most of the Minor findings (M1–M7, M10–M12; M8, M9 and part of M10 were already closed)". |
@@ -203,7 +203,7 @@ works there):
   the last created-only bar, and the record is honest about what it does not cover.
 - **Hygiene and honesty held through the fix wave.** No route/export/dependency
   change, prettier/eslint/whitespace clean, all eight covering suites at the
-  CHANGELOG's counts, the abandoned static "近 12 周" empty copy removed and replaced
+  CHANGELOG's counts, the abandoned static "last 12 weeks" empty copy removed and replaced
   by a derived sentence, and the final CHANGELOG describes the re-review, its
   findings and their closure rather than claiming the first attempt was right.
 

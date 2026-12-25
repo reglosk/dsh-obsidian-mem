@@ -11,6 +11,11 @@ release artifact. The versioning policy is in the README, under Development.
 
 ## Unreleased
 
+### Changed
+
+- Translate the repository's documentation, comments, runtime messages and generated vault prose to English. The Chinese UI catalogue, protocol literals, language-matching expressions and CJK regression corpus are retained for behavior compatibility, and legacy Chinese MOC headings remain recognized.
+- Make the server-side locale fallback English. Browser language detection and the Chinese UI catalogue remain available.
+
 ## 3.3.0 — 2026-12-12
 
 ### Fixed
@@ -123,1142 +128,1476 @@ release artifact. The versioning policy is in the README, under Development.
 
 ### Added
 
-- **`distill.transport: http` 已接入插件入口。** `lib/index.js` 在 `transport: 'http'`
-  时用 `lib/model-transport.js` 构建一次路由，交给队列 worker（经 `registerHooks` 的
-  `llm` 参数）与自动审阅（`autoReviewQueue` 的 `llm`），优先于宿主 `ctx.get('llm')`；
-  `transport: 'host'`（出厂默认）仍然什么都不构建。路由构建失败在激活时抛出，而不是
-  让每个 job 在调用时退避。新增对照用例：注入路由时宿主 service 的调用计数为 0。
-- **embedding 与蒸馏现在同时支持本地与云端模型。** 两条原来各自被钉死的部署路径
-  放开成「一个契约、两种传输」：`retrievalProvider` 新增 `egress`（`loopback` |
-  `remote`，默认 `loopback`）、`apiStyle`（`embed` | `openai`，默认 `embed`）与
-  `apiKeyEnv`（环境变量**名**，不是密钥）；`distill` 新增 `transport`（`host` |
-  `http`，默认 `host`）、`egress`、`endpoint`、`apiStyle`、`apiKeyEnv`。
-  `egress: remote` 必须由运维显式写出，非回环地址不再被无差别拒绝；`apiStyle:
-  openai` 直接把 OpenAI 兼容的 `/embeddings` 映射回插件自己的 `/embed` 契约，
-  内部网关或云端 API 因此不需要中间 shim。`distill.transport: http` 用
-  `lib/model-transport.js` 把 `/chat/completions` 的 SSE 流适配成宿主 `llm.stream()`
-  的 chunk 契约，没有宿主路由的 host（Codex 适配器、未配置 provider 的 TUI、CLI）
-  也能蒸馏，且可以指向本地 Ollama/LM Studio 或云端。两条路径的提示词、严格 JSON
-  契约与全部校验规则完全不变——新增的是传输，不是策略。
-  - 安全边界：`apiKeyEnv` 只存变量名，密钥在请求发出前才读取；缺失时报
-    `provider-credential` 且不打开任何 socket；密钥值从不出现在错误消息、诊断事件
-    或日志里（回显的上游文本会被 `redactSecret` 覆盖）。端点仍拒绝内嵌凭证、query、
-    fragment 与非 http(s) 协议，重定向从不跟随。
-- **`lib/model-egress.js`：egress 与凭证规则只有一份实现。** 回环判定、端点形态、
-  环境变量名校验与密钥读取集中在这个叶子模块（L0），`retrieval-provider`（L1）与
-  `model-transport`（L1）都向下引用它，而不是各自复制一份规则。
-- **`lib/model-transport.js`：OpenAI 兼容 `/chat/completions` 适配器。**
-  `stream()` 同步返回 async iterable（失败一律是最后一个 `finish` chunk，绝不是同步
-  抛错）；`block-end` 携带全文，`usage` 映射宿主字段，`finish_reason: length` 映射成
-  `max-tokens` 以免截断答案被当成完整答案；非 2xx 只报状态码，不回显上游 body。
+- **`distill.transport: http` is wired into the plugin entry point.** `lib/index.js`
+  builds a route once via `lib/model-transport.js` when `transport: 'http'`, and hands
+  it to the queue worker (through the `llm` parameter of `registerHooks`) and to
+  automatic review (the `llm` of `autoReviewQueue`), taking precedence over the host
+  `ctx.get('llm')`; `transport: 'host'` (the factory default) still builds nothing.
+  A failed route build throws at activation instead of making every job back off at
+  call time. New control case: when a route is injected, the host service call count
+  is 0.
+- **Embedding and distillation now support both local and cloud models.** The two
+  deployment paths that were previously each pinned down are opened into "one
+  contract, two transports": `retrievalProvider` adds `egress` (`loopback` |
+  `remote`, default `loopback`), `apiStyle` (`embed` | `openai`, default `embed`),
+  and `apiKeyEnv` (the environment variable **name**, not the secret); `distill` adds
+  `transport` (`host` | `http`, default `host`), `egress`, `endpoint`, `apiStyle`,
+  and `apiKeyEnv`. `egress: remote` must be written explicitly by the operator, and
+  non-loopback addresses are no longer rejected indiscriminately; `apiStyle: openai`
+  maps OpenAI-compatible `/embeddings` directly back onto the plugin's own `/embed`
+  contract, so internal gateways or cloud APIs no longer need an intermediate shim.
+  `distill.transport: http` uses `lib/model-transport.js` to adapt the
+  `/chat/completions` SSE stream to the host `llm.stream()` chunk contract, so hosts
+  without a host route (the Codex adapter, a TUI with no provider configured, the
+  CLI) can distill too, and it can point at a local Ollama/LM Studio or the cloud.
+  Prompts, the strict JSON contract, and all validation rules are unchanged on both
+  paths — what was added is a transport, not a policy.
+  - Security boundary: `apiKeyEnv` stores only the variable name, and the secret is
+    read just before the request is sent; when it is missing, `provider-credential`
+    is reported and no socket is opened; the secret value never appears in error
+    messages, diagnostic events, or logs (echoed upstream text is covered by
+    `redactSecret`). Endpoints still reject embedded credentials, query, fragment,
+    and non-http(s) schemes, and redirects are never followed.
+- **`lib/model-egress.js`: egress and credential rules have a single
+  implementation.** Loopback detection, endpoint shape, environment variable name
+  validation, and secret reading are centralized in this leaf module (L0), and
+  `retrieval-provider` (L1) and `model-transport` (L1) both reference it downward
+  instead of each duplicating the rules.
+- **`lib/model-transport.js`: an OpenAI-compatible `/chat/completions` adapter.**
+  `stream()` synchronously returns an async iterable (failures are always a final
+  `finish` chunk, never a synchronous throw); `block-end` carries the full text,
+  `usage` maps to host fields, and `finish_reason: length` maps to `max-tokens` so
+  that a truncated answer is not taken as a complete one; non-2xx responses report
+  only the status code and do not echo the upstream body.
 
-- **search 诊断记录 embedding 的 egress 模式。** `retrievalProvider` 启用且 hybrid 分支
-  实际运行时，`mem_admin(action="diagnostics")` 的 search 事件新增
-  `egress: "loopback" | "remote"`：这是非秘密枚举，让运维不必回读配置就能确认本次
-  embedding 调用被允许走哪条边界，也与 README 里「取值本身会写进 search 诊断」的说法
-  一致。新增用例分别断言默认 `loopback` 与显式 `remote` 的写入。
+- **Search diagnostics record the embedding egress mode.** When `retrievalProvider`
+  is enabled and the hybrid branch actually runs, the search event of
+  `mem_admin(action="diagnostics")` gains `egress: "loopback" | "remote"`: this is a
+  non-secret enum that lets operators confirm, without re-reading configuration,
+  which boundary this embedding call was allowed to cross, and it matches the
+  README's statement that "the value itself is written into search diagnostics". New
+  cases assert the write for the default `loopback` and for an explicit `remote`
+  respectively.
 
-- **后台自动审阅（`autoReview`）不再要求手工配置路由，云端模型可用。** 路由优先用
-  配置的 `distill.provider` + `distill.model`；两者都留空时回退到捕获时记下的
-  「本项目最近一次会话实际使用的 provider/model」（`<dataRoot>/review-route.json`，
-  0600、锁定原子写、30 天 TTL、按项目上限裁剪、任何失败 fail-open）。DSH 的云端
-  provider 通过同一个 `ctx.llm` 提供，所以这条回退让默认配置下的自动审阅在本项目
-  正常对话一轮之后即可运行，而不是永久 `no-route`。触发器和面板状态读取同一个
-  `resolveReviewRoute`，三者不会再对「有没有路由」给出互相矛盾的说法。
-- **设置页开关在深色主题下可见。** 深色主题里 `--dsw-alias-brand-primary` 是近白色
-  （#f9fafb），而开关圆点写死 `#ffffff`，开启态因此成为一颗无特征的白色胶囊；圆点
-  改用 `--dsw-alias-bg-base`（浅色主题为白、深色主题为近黑 #151517），在两种主题下
-  都与轨道形成对比。
-- **自动召回新增「弱匹配」档。** 强档判定不变（标题/短语/≥6 token-hits，以及保留给
-  e5 标尺 operator 的 `semantic-score ≥ 0.92` 分支）；当且仅当没有任何强命中被接受、
-  且没有已展示的强命中时，向量通道可以在「第一名 + 对第二名的领先 ≥ 0.02 + 余弦
-  ≥ 0.55」时给出一条**无摘录**的 `[弱匹配·需核实]` 指针，outcome 仍是 `near-miss`，
-  并明确要求先 `mem_read` 核实全文。绝对余弦 ≥ 0.65 的第一名不再要求领先边距（高绝对
-  分本身不是掷硬币；在 key-backed 语料上这使覆盖 147→151/200，弱档 no-answer 提示
-  仍为 5/40，弱档精度 64.2%→64.8%）。旧的固定 0.88 近邻阈值删除：线上
-  `Qwen/Qwen3-Embedding-0.6B` 的相关候选余弦只有 0.23–0.62，0.88/0.92 在该标尺上
-  不可达（见 `docs/superpowers/specs/2026-11-08-recall-invocation-design.md`）。
-  在冻结的 200 查询语料上用真实 `promptRecall` 重放：仅强档覆盖 70/200，弱档加入后
-  142/200（71%）；弱条目命中 gold 44/72（61%），40 条 no-answer 对照里弱档提示 5 条
-  （12.5%），强档 2 条（5%）。按类看 deictic 从强档 0/40 变为弱档 28/40（16 条命中
-  gold），cross-lingual 弱档 18 条中 14 条命中 gold。
-- **一次会话最多一条显式弃权提示。** 真实用户提示词确实检索过、但强/弱两档都没有
-  可展示内容、且本步没有 brief/lint 提示时，注入一行「未在项目记忆中检索到……；
-  若问题依赖项目历史，请先用 mem_search 再回答」；它让「沉默」不再同时意味着
-  「检索过但没有」和「根本没有检索」。
-- **`tool` 诊断事件。** 生产环境里始终存在的 `session/event` 工具监听器现在为每次
-  `mem_*` 调用写一条内容无关记录；`mem_read` 打开的路径若正是本会话自动召回展示过的
-  路径，则 `outcome: 'follow'`。这是「召回→跟随」闭环率第一次可测，也让
-  `mem_admin(action="diagnostics")` 能区分「没触发召回」与「触发但没被使用」。
-- **`mem_search` 新增可选 `context` 参数。** 指代性追问（"继续"、"那个改一下"）
-  可把上一轮请求交给语义通道；lexical 分支忽略它。
+- **Background automatic review (`autoReview`) no longer requires a manually
+  configured route, and cloud models work.** The route prefers the configured
+  `distill.provider` + `distill.model`; when both are blank it falls back to the
+  "provider/model actually used by the most recent session in this project" recorded
+  at capture time (`<dataRoot>/review-route.json`, 0600, locked atomic writes,
+  30-day TTL, capped per project, fail-open on any failure). DSH cloud providers are
+  exposed through the same `ctx.llm`, so this fallback lets automatic review under
+  the default configuration run after one normal conversation turn in this project,
+  instead of being permanently `no-route`. The trigger and the panel status read the
+  same `resolveReviewRoute`, so the three can no longer give contradictory accounts
+  of whether a route exists.
+- **Settings-page toggles are visible in dark theme.** In dark theme,
+  `--dsw-alias-brand-primary` is near-white (#f9fafb), while the toggle dot was
+  hardcoded to `#ffffff`, so the enabled state became a featureless white capsule;
+  the dot now uses `--dsw-alias-bg-base` (white in light theme, near-black #151517 in
+  dark theme), which contrasts with the track in both themes.
+- **Automatic recall gains a "weak match" tier.** The strong-tier decision is
+  unchanged (title/phrase/≥6 token-hits, plus the `semantic-score ≥ 0.92` branch
+  reserved for the e5-scale operator); if and only if no strong hit was accepted and
+  no strong hit has been shown, the vector channel may, when "top-1 + lead over
+  second place ≥ 0.02 + cosine ≥ 0.55", give one **excerpt-free**
+  `[弱匹配·需核实]` pointer whose outcome is still `near-miss`, and explicitly
+  require `mem_read` first to verify the full text. A top-1 with absolute cosine
+  ≥ 0.65 no longer requires a lead margin (a high absolute score is not a coin flip;
+  on the key-backed corpus this raises coverage 147→151/200, weak-tier no-answer
+  prompts remain 5/40, weak-tier precision 64.2%→64.8%). The old fixed 0.88 neighbor
+  threshold is removed: on the live `Qwen/Qwen3-Embedding-0.6B`, relevant candidate
+  cosines are only 0.23–0.62 and 0.88/0.92 is unreachable on that scale (see
+  `docs/superpowers/specs/2026-11-08-recall-invocation-design.md`). Replaying with
+  real `promptRecall` on the frozen 200-query corpus: the strong tier alone covers
+  70/200; adding the weak tier gives 142/200 (71%); weak entries hit gold 44/72
+  (61%), and among 40 no-answer controls the weak tier flags 5 (12.5%) and the
+  strong tier 2 (5%). By category, deictic goes from strong 0/40 to weak 28/40 (16
+  hitting gold), and cross-lingual has 14 of 18 weak entries hitting gold.
+- **At most one explicit abstention notice per session.** When a real user prompt
+  was actually searched but neither the strong nor the weak tier has displayable
+  content, and this step had no brief/lint hint, inject one line: "Nothing was found
+  in project memory...; if the question depends on project history, use mem_search
+  first before answering." This keeps "silence" from meaning both "searched but
+  found nothing" and "never searched at all."
+- **The `tool` diagnostic event.** The `session/event` tool listener that always
+  existed in production now writes a content-independent record for each `mem_*`
+  call; if the path opened by `mem_read` is exactly a path shown by automatic recall
+  in this session, then `outcome: 'follow'`. This makes the "recall → follow" loop
+  rate measurable for the first time, and lets `mem_admin(action="diagnostics")`
+  distinguish "recall not triggered" from "triggered but not used".
+- **`mem_search` gains an optional `context` parameter.** A deictic follow-up
+  ("continue", "change that one") can pass the previous turn's request to the
+  semantic channel; the lexical branch ignores it.
 
-- **长提示词的语义通道不再先被截断。** 生产路径此前把 `queryFor()` 截到 16 个
-  token 的有界查询同时喂给 lexical 和 dense；冻结语料按生产形状重放后，200 条查询里
-  有 86 条被截断（exact 29、paraphrase 24、cross-lingual 14、concept 19），池化
-  P@3 从 70.6% 掉到 61.9%、paraphrase 从 93.8% 掉到 71.9%。现在 lexical 仍用有界
-  查询，dense 通道改用完整 plain prompt（上限 800 码点：400 会再损失 1.3pp P@3，
-  800 与不设上限质量相同）。恢复后池化 P@3 69.4%、paraphrase 93.8%、exact 96.9%，
-  与未截断基线持平。
-- **极短追问的 lexical 查询改用上一轮内容。** 冻结语料里 40 条指代性提示全部只有
-  5–14 码点，且每条都带上一轮 `context`；dense 通道一直能嵌入这个上下文，但 lexical
-  只搜追问本身，而 3 个 token 的查询永远达不到 6 token 的门槛。现在不超过 8 码点的
-  提示用「prompt + 上一轮」重建 lexical 查询：离线检索 deictic P@3 43.8→53.1、
-  gate pass 0→9.4%、in-gate 精度 55.6%，其余四类逐字节不变，no-answer FPR 保持
-  2.5%。真实 `promptRecall` 重放中 deictic 强档 0→9/40（弱档 29→21，总覆盖 29→30），
-  池化强档覆盖 70→79/200、弱档 76→68、总覆盖 146→147/200，no-answer 弱提示仍为
-  5/40。超过 8 码点的追问不拼 context，避免把无关轮次塞进一个本身有内容的问题。
-- **子代理会话的一次性召回指令。** 真实日志里 47/47 个 delegated 会话都收到了 brief
-  （254,815 字符），却只有 1/47 主动调用过召回工具（2.1/100 会话，且来自合成探针），
-  9/47 改用 125 次直接读 vault 的 shell；根因是 brief 没有给出「先用记忆再动手」的
-  指令。现在第一个 full brief 之后、同一 pre-step 内注入一条 plugin-source 的短指令
-  （涉及项目历史/决策/踩坑先 `mem_search`；没有记录先明说；全文用 `mem_read`；不要用
-  bash/read 读 vault 代替检索），每会话一次，根会话不收。
-- **跨进程 brief 状态持久化。** session 的 in-memory 快照在进程重启后丢失，task-1
-  重放里 83 次重复 full brief = 224,090 字符 = 全部注入字符的 52.0% = 模型输出的
-  103%。现在把 `sentFull`、hot 快照/hash 集合与 full/delta 两个 brief hash 存到
-  `<dataRoot>/session-state/<sha256(sessionKey)>.json`（0600、≤64 KiB、30 天 TTL、
-  懒 GC、全程 fail-open）；新进程只在 claimed 消息里仍能找到**这个 full brief 的
-  精确 hash** 时才采纳（`resume-delta`），否则按原样重发 full brief（`resume-full`）。
-  永不持久化上一轮 prompt、seenPaths、召回预算、continuation 或 epoch。
-- **`retrieval:` frontmatter 作为检索面。** 笔记可以声明
-  `retrieval: {questions, aliases, keys_zh, keys_en, triggers}`；索引把这块（≤600 码点）
-  只加进 FTS `tokens` 列与 embedding 文本，绝不进 `body`/`searchText`，因此 snippet 与
-  `mem_read` 正文不受影响，`mem_read` 返回的 frontmatter 也会剥掉它。索引 schema 升到
-  v2 并一次性重建。60 条 gold 笔记的 overlay 实测：池化 P@3 70.6→79.4（+8.8）、
-  P@1 52.5→60.6、MRR 63.4→70.3、recall@8 84.7→87.2，no-answer FPR 保持 2.5%；
-  cross-lingual P@3 46.9→71.9（+25）且 recall@8 68.8→81.3（+12.5），paraphrase
-  P@3 93.8→96.9，deictic 43.8→59.4，exact/concept 不降。该块只被读取索引，`mem_write`
-  的参数面与生成/回填流程不在本次改动内。
+- **The semantic channel for long prompts is no longer truncated first.** The
+  production path previously fed the same bounded `queryFor()` query, truncated to 16
+  tokens, to both lexical and dense; replaying the frozen corpus in production shape
+  truncated 86 of 200 queries (exact 29, paraphrase 24, cross-lingual 14, concept
+  19), dropping pooled P@3 from 70.6% to 61.9% and paraphrase from 93.8% to 71.9%.
+  Now lexical still uses the bounded query, while the dense channel uses the full
+  plain prompt (cap 800 code points: 400 would lose another 1.3pp P@3, 800 is equal
+  in quality to no cap). After the fix, pooled P@3 is 69.4%, paraphrase 93.8%, exact
+  96.9%, matching the untruncated baseline.
+- **Lexical queries for very short follow-ups now use the previous turn's content.**
+  In the frozen corpus, all 40 deictic prompts are only 5–14 code points long and
+  each carries the previous turn's `context`; the dense channel could always embed
+  that context, but lexical searched only the follow-up itself, and a 3-token query
+  never reaches the 6-token threshold. Now prompts of at most 8 code points rebuild
+  the lexical query as "prompt + previous turn": offline retrieval deictic P@3
+  43.8→53.1, gate pass 0→9.4%, in-gate precision 55.6%, the other four categories
+  byte-for-byte unchanged, no-answer FPR stays 2.5%. In the real `promptRecall`
+  replay, deictic strong tier 0→9/40 (weak tier 29→21, total coverage 29→30), pooled
+  strong-tier coverage 70→79/200, weak tier 76→68, total coverage 146→147/200,
+  no-answer weak hints still 5/40. Follow-ups longer than 8 code points do not
+  concatenate context, to avoid stuffing unrelated turns into a question that
+  already has content.
+- **A one-time recall instruction for subagent sessions.** In real logs, 47/47
+  delegated sessions received a brief (254,815 characters), yet only 1/47 ever
+  called a recall tool (2.1/100 sessions, and that came from a synthetic probe);
+  9/47 instead used 125 shell commands that read the vault directly. The root cause
+  was that the brief never instructed "consult memory before acting". Now, after the
+  first full brief and within the same pre-step, one short plugin-source instruction
+  is injected (for project history/decisions/pitfalls, `mem_search` first; if there
+  is no record, say so; use `mem_read` for full text; do not read the vault with
+  bash/read instead of searching), once per session, not sent to the root session.
+- **Cross-process persistence of brief state.** The session's in-memory snapshot was
+  lost when the process restarted; in the task-1 replay, 83 repeated full briefs =
+  224,090 characters = 52.0% of all injected characters = 103% of model output. Now
+  `sentFull`, hot snapshot/hash sets, and two brief hashes (full/delta) are stored at
+  `<dataRoot>/session-state/<sha256(sessionKey)>.json` (0600, ≤64 KiB, 30-day TTL,
+  lazy GC, fail-open throughout); a new process accepts it (`resume-delta`) only when
+  **the exact hash of this full brief** can still be found in the claimed messages,
+  and otherwise resends the full brief as-is (`resume-full`). The previous-turn
+  prompt, seenPaths, recall budget, continuation, and epoch are never persisted.
+- **`retrieval:` frontmatter as a retrieval surface.** A note can declare
+  `retrieval: {questions, aliases, keys_zh, keys_en, triggers}`; the index adds this
+  block (≤600 code points) only to the FTS `tokens` column and the embedding text,
+  never to `body`/`searchText`, so snippets and the `mem_read` body are unaffected,
+  and the frontmatter returned by `mem_read` also strips it. The index schema rises
+  to v2 and is rebuilt once. Measured on an overlay of 60 gold notes: pooled P@3
+  70.6→79.4 (+8.8), P@1 52.5→60.6, MRR 63.4→70.3, recall@8 84.7→87.2, no-answer FPR
+  stays 2.5%; cross-lingual P@3 46.9→71.9 (+25) and recall@8 68.8→81.3 (+12.5),
+  paraphrase P@3 93.8→96.9, deictic 43.8→59.4, exact/concept do not drop. This block
+  is read only by the index; the `mem_write` parameter surface and the
+  generation/backfill flow are not part of this change.
 
 ### Changed
 
-- 设置页的「模型蒸馏」分组增加一段说明：`distill.provider` 是 DSH「设置 → 模型」里
-  已添加的路由 ID，`distill.model` 是该路由下的模型 ID；第三方 API 的 Base URL、API Key
-  在 DSH 模型设置里配置，不写进插件配置；两项都留空时自动使用最近一次对话的模型。
-  此前这两项没有任何说明，容易被误读为插件缺少 endpoint/key 字段。
-- 六个 `mem_*` 工具的 description 改为携带调用策略：何时必须先搜、空结果必须明说、
-  摘要与弱提示只是指针、`mem_write` 只在用户陈述持久知识时使用。常驻 system prompt
-  同步增加一句「回答项目历史/既有决策前先 `mem_search`；没有记录就明说，不要猜」。
-- `skills/obsidian-mem/SKILL.md` 的召回规则补上同样的触发时机、`context` 用法和弱匹配
-  的核实要求。
+- The "Model distillation" group on the settings page gains an explanation:
+  `distill.provider` is the route ID already added in DSH "Settings → Models", and
+  `distill.model` is the model ID under that route; a third-party API's Base URL and
+  API Key are configured in DSH model settings, not in plugin configuration; when
+  both are blank, the model from the most recent conversation is used automatically.
+  Previously neither field had any explanation and could easily be misread as the
+  plugin lacking endpoint/key fields.
+- The descriptions of the six `mem_*` tools now carry invocation policy: when to
+  search first, that an empty result must be stated, that summaries and weak hints
+  are only pointers, and that `mem_write` is used only when the user states durable
+  knowledge. The resident system prompt likewise gains one sentence: "`mem_search`
+  before answering about project history or existing decisions; if there is no
+  record, say so — do not guess."
+- The recall rules in `skills/obsidian-mem/SKILL.md` gain the same trigger timing,
+  `context` usage, and weak-match verification requirement.
 
 ### Fixed
 
-- **设置页的模型路由字段改用中文标签、翻译选项并补上逐字段说明。** `lib/client.js`
-  的设置表单只为旧字段提供了中文名，`distill.transport|egress|endpoint|apiStyle|apiKeyEnv`
-  与 `retrievalProvider.egress|apiStyle|apiKeyEnv` 因此显示成原始英文路径；
-  `host`/`http`、`loopback`/`remote`、`openai-chat`/`embed`/`openai` 这些枚举值也照原样
-  打印英文 token。现在八个字段都有中文名，七个枚举选项显示「中文含义（原始取值）」，
-  41 个投影字段各有一行说明（输入什么、取值范围、endpoint 写到版本路径为止、
-  `apiKeyEnv` 是变量名而不是密钥、egress 的边界规则、切换向量模型后需重建索引），
-  模型蒸馏与检索两组还各有一段说明介绍 transport/egress 的组合方式。未知字段照旧
-  原样显示，避免表单丢弃宿主新加的字段。
+- **The settings-page model routing fields now use Chinese labels, translated
+  options, and per-field explanations.** The settings form in `lib/client.js`
+  provided Chinese names only for the old fields, so
+  `distill.transport|egress|endpoint|apiStyle|apiKeyEnv` and
+  `retrievalProvider.egress|apiStyle|apiKeyEnv` appeared as raw English paths; enum
+  values such as `host`/`http`, `loopback`/`remote`, and
+  `openai-chat`/`embed`/`openai` were also printed as raw English tokens. Now all
+  eight fields have Chinese names, the seven enum options show "Chinese meaning (raw
+  value)", and each of the 41 projected fields has one line of explanation (what to
+  enter, the value range, that the endpoint goes only up to the version path, that
+  `apiKeyEnv` is a variable name rather than a secret, the egress boundary rules, and
+  that the index must be rebuilt after switching embedding models); the model
+  distillation and retrieval groups each also have a paragraph introducing how
+  transport/egress combine. Unknown fields are still displayed as-is, so the form
+  does not drop fields newly added by the host.
 
-- **`distill.transport: http` 的 SSE 文本不再按 TCP 分片解码。** `lib/model-transport.js`
-  此前把响应流里的每个 `Buffer` 分片单独拼进字符串，一个多字节字符（例如中文）被拆到
-  两个分片时会被静默替换成 U+FFFD；现在响应整体按 utf8 文本流读取，不完整的字节序列
-  由 `StringDecoder` 跨分片保留。新增用例把「你好，世界」切在首字符的 UTF-8 字节中间
-  分两次写出，断言 `block-end` 文本与原文完全相同。
+- **SSE text from `distill.transport: http` is no longer decoded per TCP chunk.**
+  `lib/model-transport.js` previously concatenated each `Buffer` chunk of the
+  response stream into a string separately, so a multibyte character (for example
+  Chinese) split across two chunks was silently replaced with U+FFFD; now the
+  response is read as one UTF-8 text stream, and incomplete byte sequences are
+  retained across chunks by `StringDecoder`. The new case writes "你好，世界" in two
+  parts split in the middle of the first character's UTF-8 bytes and asserts that the
+  `block-end` text is exactly the original.
 
-- **只带空 query/fragment 分隔符的端点不再被静默接受。** `lib/model-egress.js` 此前只检查
-  `parsed.search`/`parsed.hash` 是否非空，因此 `http://host/?` 这类端点能通过校验；随后
-  `new URL(endpoint + '/chat/completions')` 会把后缀并进 query、请求落到错误路径。现在只要
-  端点字符串里出现 `?` 或 `#` 就以 `endpoint-query` 拒绝，与 README 的「任何形态都不接受
-  URL 内嵌凭证、query 或 fragment」一致，并补了空分隔符用例。
+- **Endpoints with only an empty query/fragment delimiter are no longer silently
+  accepted.** `lib/model-egress.js` previously checked only whether
+  `parsed.search`/`parsed.hash` were non-empty, so an endpoint like `http://host/?`
+  passed validation; then `new URL(endpoint + '/chat/completions')` merged the suffix
+  into the query and the request landed on the wrong path. Now any `?` or `#` in the
+  endpoint string is rejected as `endpoint-query`, consistent with the README's "no
+  form of embedded credentials, query, or fragment in a URL is accepted", and a case
+  for empty delimiters was added.
 
 ## 2.1.1 — 2026-11-08
 
 ### Fixed
 
-- CI 的 Unreleased 门禁改为按仓库状态识别发布推送：旧实现只豁免提交信息以
-  `chore(release):` 开头的 push，而分支模型的发布是 `Vx` 合并进 `main` 的 `--no-ff`
-  merge 提交，信息是 git 的默认合并信息。结果 2.1.0 的发布合并让 main 上五个 check
-  全部变红（`verify-changelog` 报 `no non-empty ## Unreleased section`），尽管 tag 与
-  GitHub Release 已经由 `release.yml` 的 bootstrap 路径正常发布。现在由
-  `scripts/ci-release.mjs` 判断「声明的版本相对 base 发生变化，且 CHANGELOG 带有 HEAD
-  版本的发布小节」；普通推送与 pull request 照常运行门禁，只提升版本却不写小节的推送
-  也不会被豁免。
+- The CI Unreleased gate now recognizes release pushes from the repository state:
+  the old implementation exempted only pushes whose commit message began with
+  `chore(release):`, while branch-model releases are `--no-ff` merge commits that
+  merge `Vx` into `main` with git's default merge message. As a result, the 2.1.0
+  release merge turned all five checks on main red (`verify-changelog` reported
+  `no non-empty ## Unreleased section`), even though the tag and GitHub Release had
+  already been published normally by the bootstrap path in `release.yml`. Now
+  `scripts/ci-release.mjs` decides "the declared version changed relative to the
+  base, and CHANGELOG contains a release subsection for the HEAD version"; ordinary
+  pushes and pull requests run the gate as usual, and a push that only bumps the
+  version without writing the subsection is not exempted either.
 
 ## 2.1.0 — 2026-11-07
 
-- **整理提案现在有三条决定路径：健康面板的待审阅队列、未改动的评审命令、以及插件内置的
-  自动审阅；新增顶层配置 `autoReview`（默认 `true`）。** 此前评审命令是唯一路径，它要求
-  真实终端和逐字节输入的 `apply <id>` / `reject <id>`，不开终端的项目会让可执行提案一直
-  停在 pending；而 review-only finding 只要不再复现反而会永远停在队列里。现在：
-  - 面板：健康页新增「待审阅」卡片，每行给出种类、原因、来源和等待时长；抽屉把候选渲染成
-    Markdown（取代类候选还会显示将被取代的笔记和这次写入会改动的状态）。**批准…** 应用的
-    正是这一条提案，**拒绝…** 不改动任何笔记；只读 finding 只提供 **忽略…**。面板与命令
-    走同一条写入路径：claim、来源哈希复核、reviewed-memory 事务。
-  - 评审命令：`dsh-obsidian-mem-review` 的命令行契约未改动，仍是逐字节 `apply <id>` /
-    `reject <id>`、一次一条提案，没有 `--all` 和默认答案。
-  - 自动审阅：`autoReview: true`、`distill.provider` + `distill.model` 已配置、且 DSH
-    宿主完成一次自动整理回合之后，插件最多判断 3 条待决定的可执行提案，判断前先复核
-    每个来源的哈希；只有 `confidence ≥ 0.8` 的 `apply` / `reject` 生效，`defer`、低
-    置信度、回答不合契约或没有路由都保持 pending。证据已变化的提案会被 retire 而不是
-    应用——它已不可能被任何决定使用，下一次蒸馏会产出新候选。`autoReview: false` 只
-    关掉自动审阅；`autoCurate`、面板与命令的行为都不变，也没有新增任何 `mem_*` 工具或
-    `mem_admin` 动作/参数/枚举值。
-  - 来源与留痕：每个决定记录 `decidedBy: "human"` 或 `"auto"`、`decidedByModel`（自动决定
-    为模型 id，人工决定为 `null`）和 `decisionNote`；健康卡片的最近列表显示最近的决定，
-    可据此审计。旧记录没有这些字段也能读，提案记录 schema 不变。
-  - 确定性退场：一趟完整整理会 retire 它检查过、且不再复现的 review-only finding
-    （`missing-provenance`、`expired-review`、`dead-wikilink`、`near-duplicate`），修好的
-    笔记不再在队列里留下永不消失的行；`dead-wikilink` 只在链接全集完整时、`near-duplicate`
-    只在整趟完整未截断时才退场，其他情况保持 pending。
-  - 验证：全量 `npm run check` 的门禁记录见 `docs/curation-review-panel-validation.md`。
-    实测全量 `npm run check` 通过：1670 tests / 1669 pass / 1 skipped；`verify-pack`
-    16 required assets、6 tools；`verify-tarball` 93 entries / 83 lib modules（基线
-    1577 tests / 82 lib modules）。
-  - 面板可用性修正：「待审阅」卡片整行现在可以点开查看候选正文（真实按钮、键盘可达、aria-label）；
-    静态按钮去掉 U+2026 后缀（旧后缀只表示"会先打开抽屉"，容易被读成待处理）；抽屉里确认前不写入。
-    验证：`npm run check` 1672 tests / 1671 pass / 1 skipped；面板相关测试 160/160。
+- **Curation proposals now have three decision paths: the health panel's review
+  queue, the unchanged review command, and the plugin's built-in automatic review; a
+  new top-level config `autoReview` (default `true`).** Previously the review command
+  was the only path, and it required a real terminal and byte-for-byte entry of
+  `apply <id>` / `reject <id>`, so projects without a terminal left executable
+  proposals stuck in pending forever; meanwhile a review-only finding would actually
+  stay in the queue forever as soon as it stopped recurring. Now:
+  - Panel: the health page gains a "Pending review" card, with each row giving the
+    kind, reason, source, and waiting time; the drawer renders the candidate as
+    Markdown (a supersede candidate also shows the note that will be superseded and
+    the state this write will change). **Approve…** applies exactly this proposal,
+    **Reject…** changes no notes; a read-only finding offers only **Ignore…**. The
+    panel and the command use the same write path: claim, source hash re-verification,
+    reviewed-memory transaction.
+  - Review command: the command-line contract of `dsh-obsidian-mem-review` is
+    unchanged: still byte-for-byte `apply <id>` / `reject <id>`, one proposal at a
+    time, with no `--all` and no default answer.
+  - Automatic review: after `autoReview: true`, `distill.provider` + `distill.model`
+    are configured, and the DSH host completes one automatic curation round, the
+    plugin decides at most 3 pending executable proposals, rechecking each source's
+    hash first; only `apply` / `reject` with `confidence ≥ 0.8` take effect, while
+    `defer`, low confidence, a reply that violates the contract, or no route all
+    remain pending. A proposal whose evidence has changed is retired rather than
+    applied — it can no longer be used by any decision, and the next distillation
+    will produce a new candidate. `autoReview: false` turns off only automatic
+    review; `autoCurate`, the panel, and the command behave as before, and no new
+    `mem_*` tool or `mem_admin` action/parameter/enum value was added.
+  - Provenance and audit trail: each decision records `decidedBy: "human"` or
+    `"auto"`, `decidedByModel` (the model id for automatic decisions, `null` for
+    human decisions), and `decisionNote`; the recent list on the health card shows
+    the most recent decisions, so they can be audited. Old records without these
+    fields still load, and the proposal-record schema is unchanged.
+  - Deterministic retirement: a complete curation pass retires review-only findings
+    that it checked and that no longer recur (`missing-provenance`,
+    `expired-review`, `dead-wikilink`, `near-duplicate`), so fixed notes no longer
+    leave rows in the queue that never disappear; `dead-wikilink` retires only when
+    the full link set is complete, and `near-duplicate` only when the whole pass is
+    complete and untruncated; otherwise they remain pending.
+  - Verification: the gate record for the full `npm run check` is in
+    `docs/curation-review-panel-validation.md`. Measured: the full `npm run check`
+    passes: 1670 tests / 1669 pass / 1 skipped; `verify-pack` 16 required assets, 6
+    tools; `verify-tarball` 93 entries / 83 lib modules (baseline 1577 tests / 82 lib
+    modules).
+  - Panel usability fixes: the whole row of the "Pending review" card can now be
+    clicked to view the candidate body (a real button, keyboard-reachable, with an
+    aria-label); static buttons drop the U+2026 suffix (the old suffix only meant "it
+    will open the drawer first", and could be read as pending); nothing is written in
+    the drawer before confirmation. Verification: `npm run check` 1672 tests / 1671
+    pass / 1 skipped; panel-related tests 160/160.
 
-- **DSH 插件页现在有图形化的「配置」表单：不用再手改 profile YAML 就能调整本插件的
-  配置字段。** 在 DSH 的插件页打开 dsh-obsidian-mem 这个 bundle，配置区按 基础 /
-  采集与整理 / 上下文预算 / 模型蒸馏 / 检索 / 其他 分组列出每个字段的当前值、schema
-  默认值和就地校验。保存经宿主的 config editor 写进**当前 profile 的** patch 层
-  （`$DSH_HOME/profiles/<profile>/cordis.patch.yml`），插件随之重新加载（约 1–2 秒）；
-  `enabled` 归页面自己的开关管，不在表单里。schema 拒绝的取值会在保存时被拒绝并显示
-  宿主自己的报错，落不了盘的保存照实报错、不会假装成功。宿主没有 config editor、插件行
-  不是经 Loader 安装、或已存储的配置无法被 schema 读取时，配置区是只读的并写明原因
-  （无法读取时附上宿主的报错）。页面**从不**编辑 home 层的
-  `$DSH_HOME/cordis.patch.yml`：那是优先级更高的用户层，它还在时页面以只读方式打开并
-  显示实际生效的取值，保存不会落地；要迁移到页面，先记下自定义过的值，再删掉该文件里
-  `- id: obsidian-mem` 行的 `config:`（或整行），**重启 DSH** 后即可在表单里重新填入并
-  保存——宿主不监视 patch 文件，刷新页面不够。手改 patch 文件的路线仍然可用，表单没
-  暴露的取值以它为准。布尔字段用手机式拨块开关（`role="switch"`、内联 token 配色）而不是
-  勾选框，点击即改草稿、只读时同样禁用——2026-11-07 按主人反馈替换。没有新增任何配置键，
-  配置表与默认值保持不变。
-  - 验证：全量 `npm run check` 通过：1715 tests / 1714 pass / 1 skipped；`verify-pack`
-    16 required assets、6 tools（4 names published）；`verify-tarball` 94 entries / 84 lib
-    modules；`test/panel-client.test.js` 53/53（新增拨块开关用例）。
+- **The DSH plugin page now has a graphical "Configuration" form: no more
+  hand-editing profile YAML to adjust this plugin's configuration fields.** Opening
+  the dsh-obsidian-mem bundle on the DSH plugin page shows a configuration area
+  grouped as Basic / Capture and curation / Context budget / Model distillation /
+  Retrieval / Other, listing each field's current value, schema default, and inline
+  validation. Saving writes through the host's config editor into the **current
+  profile's** patch layer (`$DSH_HOME/profiles/<profile>/cordis.patch.yml`), and the
+  plugin reloads accordingly (about 1–2 seconds); `enabled` is governed by the
+  page's own switch and is not in the form. Values rejected by the schema are
+  rejected at save time and show the host's own error; a save that cannot be written
+  reports that faithfully instead of pretending to succeed. When the host has no
+  config editor, the plugin row was not installed through a Loader, or the stored
+  configuration cannot be read by the schema, the configuration area is read-only
+  and states why (with the host's error when it cannot be read). The page **never**
+  edits the home layer `$DSH_HOME/cordis.patch.yml`: that is the higher-priority
+  user layer, and while it exists the page opens read-only and shows the values
+  actually in effect, with saves not landing; to migrate to the page, first note the
+  customized values, then delete the `config:` of the `- id: obsidian-mem` line (or
+  the whole line) in that file, **restart DSH**, and the values can then be
+  re-entered and saved in the form — the host does not watch patch files, so
+  refreshing the page is not enough. The hand-edited patch file route still works,
+  and it takes precedence for values the form does not expose. Boolean fields use a
+  phone-style switch (`role="switch"`, inline token colors) instead of a checkbox,
+  changing the draft on click and equally disabled when read-only — replaced on
+  2026-11-07 per the owner's feedback. No configuration key was added, and the
+  configuration table and defaults are unchanged.
+  - Verification: the full `npm run check` passes: 1715 tests / 1714 pass / 1 skipped;
+    `verify-pack` 16 required assets, 6 tools (4 names published); `verify-tarball` 94
+    entries / 84 lib modules; `test/panel-client.test.js` 53/53 (new switch case).
 
 ## 2.0.3 — 2026-11-05
 
-- **语义地图可视化实验已回退：图谱只保留链接布局。** 2026-11-03 的设计
-  （`docs/superpowers/specs/2026-11-03-semantic-map-design.md`）在 `0bed9fd` 合并、
-  经真实 vault 试用后，按 owner 决定移除：语义布局、召回回放与解释卡、
-  `lib/semantic-map.js`、`lib/recall-trace.js`、`lib/graph-semantic.js`、graph 路由的
-  四个只读 action、hybrid seam 的 trace 捕获、settings 的 layout 字段，以及相应测试
-  与 README/docs 段落全部删除；spec/plan/validation 保留为历史记录并标注 reverted。
-  原因：1,400+ 节点的 PCA 二维投影 explained 仅 0.091，payload 约 175 KB，标签层实测
-  可达 1.3 GB RSS，owner 判断它对读懂检索帮助不大。embedding 检索本身不变——hybrid
-  排序、guard 与 provider 回退行为完全保留。
-  - 证据：回退后全量 `npm run check` 通过——1,559 tests / 1,558 pass / 1 skipped，
-    `verify-tarball` 回到 92 entries / 82 lib modules。
-- **渲染器标签层加四道护栏，避免满库图谱把标题堆成白块并常驻大内存。**
-  `lib/graph-renderer.js` 新增 `LABEL_DRAW_LIMIT = 60`（普通标签每帧最多画 60 个）、
-  `LABEL_DENSE_GRAPH = 200`（超过 200 节点按屏幕矩形碰撞只保留不重叠标题）、
-  `LABEL_CACHE_LIMIT = 240`（标签位图缓存 FIFO 淘汰），悬停/召回的标签始终先行绘制；
-  小图（≤200 节点）行为不变。此前每个节点最多 8×DPR 的位图常驻、已缓存标签无上限
-  逐帧 drawImage，满库时实测渲染进程 1.3 GB RSS / 约 50% CPU。
-  - 证据：`test/graph-renderer.test.js` 新增两条回归（260 节点密集云单帧 ≤60 个标签；
-    260 个重叠标签只画 1 条），修复前分别画 260 条。
+- **The semantic map visualization experiment has been reverted: the graph keeps
+  only the link layout.** The 2026-11-03 design
+  (`docs/superpowers/specs/2026-11-03-semantic-map-design.md`) was merged in
+  `0bed9fd`; after being tried against a real vault, it was removed by owner
+  decision: the semantic layout, recall replay and explanation cards,
+  `lib/semantic-map.js`, `lib/recall-trace.js`, `lib/graph-semantic.js`, the graph
+  route's four read-only actions, the hybrid seam's trace capture, the settings
+  `layout` field, and the corresponding tests and README/docs paragraphs were all
+  deleted; the spec/plan/validation are retained as historical records marked
+  reverted. Reason: for 1,400+ nodes, the PCA 2-D projection's explained was only
+  0.091, the payload was about 175 KB, and the label layer measured up to 1.3 GB
+  RSS; the owner judged that it did not help much with understanding retrieval.
+  Embedding retrieval itself is unchanged — hybrid ranking, guards, and provider
+  fallback behavior are fully retained.
+  - Evidence: after the revert, the full `npm run check` passes — 1,559 tests /
+    1,558 pass / 1 skipped, and `verify-tarball` is back to 92 entries / 82 lib
+    modules.
+- **The renderer's label layer gains four guardrails so a full-vault graph does not
+  pile titles into white blocks and hold large memory permanently.**
+  `lib/graph-renderer.js` adds `LABEL_DRAW_LIMIT = 60` (at most 60 regular labels
+  drawn per frame), `LABEL_DENSE_GRAPH = 200` (above 200 nodes, screen-rectangle
+  collision keeps only non-overlapping titles), and `LABEL_CACHE_LIMIT = 240` (FIFO
+  eviction of the label bitmap cache); hovered/recalled labels are always drawn
+  first; small graphs (≤200 nodes) are unchanged. Previously each node held a bitmap
+  of up to 8×DPR resident, cached labels were drawn with `drawImage` every frame
+  without limit, and a full vault measured 1.3 GB RSS / about 50% CPU in the
+  renderer process.
+  - Evidence: `test/graph-renderer.test.js` adds two regressions (a 260-node dense
+    cloud draws ≤60 labels per frame; 260 overlapping labels draw only 1), which
+    before the fix drew 260 each.
 
 ## 2.0.2 — 2026-11-03
 
-- **面板 UI 两处修复：刷新图标改用 lucide rotate-cw；热力图末尾月份标签不再被裁掉。**
-  `lib/client.js` 的 `ICONS.refresh` 是手绘弧线（9 单位半径 + 6 单位箭头），与相邻的
-  lucide rotate-ccw 不一致；现换成同表 rotate-cw（顺时针孪生，同 5 单位箭头）。
-  `lib/memory-panel.js` 新增 `HEAT_MONTH_TAIL = 24`：月份行 `.mem-heat-months` 原先
-  宽度恰为 `gridWidth` 且 `overflow:hidden`，当月份从最后一列开始时（窗口在月初结束，
-  例如 2026-11-03）标签 left = `gridWidth − 10`，只剩 10px，而中文 "11月" / 英文
-  "Nov" 约 22px，尾部被裁成 "11"；现在 canvas 与月份行各预留 24px，网格列与 tooltip
-  锚点几何不变（tooltip 的居中偏移由同一个 `canvasWidth` 推导）。
-  - 证据：先红后绿——回退 `lib/client.js`、`lib/memory-panel.js` 后
-    `node --test test/panel-ui.test.js test/panel-client.test.js` 5 项失败（新增回归
-    与 4 项宽度断言）；应用修复后同一命令 122/122 通过，六个 panel 测试文件
-    192/192 通过。新增断言覆盖：refresh svg 的两段 path 等于 rotate-cw、末列月份
-    标签 `left = gridWidth − 10`、月份行宽 `gridWidth + 24`、每个标签在行内至少留
-    24px，以及以 2025-11-02（周日）开始、止于 2026-11-07 的 371 天 fixture 让
-    "11月" 落在最后一列。
+- **Two panel UI fixes: the refresh icon now uses lucide rotate-cw, and the
+  heatmap's trailing month label is no longer clipped.** `ICONS.refresh` in
+  `lib/client.js` was a hand-drawn arc (9-unit radius + 6-unit arrow), inconsistent
+  with the adjacent lucide rotate-ccw; it is now replaced by rotate-cw from the same
+  table (the clockwise twin, with the same 5-unit arrow). `lib/memory-panel.js` adds
+  `HEAT_MONTH_TAIL = 24`: the month row `.mem-heat-months` was exactly `gridWidth`
+  wide with `overflow:hidden`, so when a month starts in the last column (the window
+  ends at the beginning of a month, e.g. 2026-11-03) the label's left =
+  `gridWidth − 10`, leaving only 10px, while the Chinese "11月" / English "Nov" is
+  about 22px, and the tail was clipped to "11"; now both the canvas and the month
+  row reserve 24px, and the grid columns and tooltip anchor geometry are unchanged
+  (the tooltip's centering offset is derived from the same `canvasWidth`).
+  - Evidence: red then green — after reverting `lib/client.js` and
+    `lib/memory-panel.js`, `node --test test/panel-ui.test.js test/panel-client.test.js`
+    fails 5 items (the new regression and 4 width assertions); after applying the fix,
+    the same command passes 122/122, and the six panel test files pass 192/192. New
+    assertions cover: the refresh svg's two path segments equal rotate-cw, the
+    last-column month label `left = gridWidth − 10`, the month row width
+    `gridWidth + 24`, each label has at least 24px within the row, and a 371-day
+    fixture starting on 2025-11-02 (Sunday) and ending on 2026-11-07 puts "11月" in
+    the last column.
 
 ## 2.0.1 — 2026-11-03
 
-- **embedding warm 现在可中断、可恢复，并按请求耗时自适应批大小。**
-  `lib/embedding-store.js` 的 `sync` 每完成 8 个顶层批或距上次写盘 30s 就增量
-  checkpoint，只序列化已有向量的笔记；失败时先把已嵌入的进度写盘再抛错，重跑按内容
-  hash 复用，因此一次中断不再丢掉整次 warm。`rank()` 每次读 `snapshot()`，所以 warm
-  进行中即可用上部分向量。新增导出纯函数 `nextBatchSize(current, elapsedMs)`
-  （收缩到目标 2800ms、增长 +1，钳制 4–16）；任何 `provider-timeout` 都会先把下一批
-  减半再二分，避免继续硬碰 5s 上限。1404 条真实 vault 的 warm 实测超时率
-  17.8%（24/135）→5.7%（18/318）、请求放大 1.22×→1.06×。
-  - 证据：`node --test test/embedding-store.test.js test/architecture.test.js
-    test/hybrid-recall.test.js test/retrieval-provider.test.js` 48/48；
-    `npm run check` exit 0（pack 契约 92 entries / 82 lib modules）。
-    `test/architecture.test.js` 的 embedding-store 预算从 370 提到 500（实测 434 行 +
-    30 行注释空间）。测试覆盖超时收缩与恢复增长、checkpoint 后重跑跳过已嵌入项、首个
-    checkpoint 之前中断也能保存进度、显式 `batchSize` 不漂移。
-  - 未验证：warm 总墙钟不可与基线 489.7s 直接比较——度量时宿主 MPS 有效算力从
-    ~1.5 降到 ~0.6 TFLOPS，所以只报告结构性指标；不同 Apple 芯片与内存压力下的绝对
-    耗时没有测。
+- **Embedding warm is now interruptible and resumable, and adapts batch size to
+  request latency.** `sync` in `lib/embedding-store.js` checkpoints incrementally
+  after every 8 top-level batches or 30s since the last write to disk, serializing
+  only notes that already have vectors; on failure it writes the embedded progress
+  to disk before throwing, and a rerun reuses it by content hash, so one
+  interruption no longer loses the whole warm. `rank()` reads `snapshot()` every
+  time, so partial vectors are usable while warm is in progress. A new exported pure
+  function `nextBatchSize(current, elapsedMs)` (shrinks toward a 2800ms target,
+  grows by +1, clamped to 4–16); any `provider-timeout` first halves the next batch
+  and then bisects, to avoid continuing to hit the 5s ceiling head-on. Measured on a
+  real vault of 1404 notes, warm's timeout rate went 17.8% (24/135)→5.7% (18/318) and
+  request amplification 1.22×→1.06×.
+  - Evidence: `node --test test/embedding-store.test.js test/architecture.test.js test/hybrid-recall.test.js test/retrieval-provider.test.js` 48/48; `npm run check` exit 0 (pack contract 92 entries / 82 lib modules). The embedding-store budget in `test/architecture.test.js` rose from 370 to 500 (measured 434 lines + room for 30 comment lines). Tests cover timeout shrink and recovery growth, skipping already-embedded items on rerun after a checkpoint, saving progress when interrupted before the first checkpoint, and an explicit `batchSize` not drifting.
+  - Not verified: warm's total wall clock cannot be compared directly with the 489.7s baseline — during measurement the host's effective MPS compute fell from ~1.5 to ~0.6 TFLOPS, so only structural metrics are reported; absolute timings under different Apple chips and memory pressure were not measured.
 
-- **新增本地 Qwen3-Embedding 参考服务工具包 `tools/embed-server/`（不随 npm 包发布）。**
-  用标准库 HTTP 服务实现 2.0.0 的回环 provider 契约：官方 query 指令前缀、last-token
-  pooling、按文本长度排序分块、SDPA 注意力、客户端断开后中止剩余分块（修复「客户端
-  5s 超时放弃的请求仍在服务端占锁与算力，导致重试级联超时」）、`/health` 上报
-  `attention`/`queryInstruction`。含幂等的 `setup.sh`（uv venv、模型下载、LaunchAgent
-  安装）与记录实测数字的 README。
-  - 证据：分块按长度排序使代表性 16 文本载荷的 forward token 数从 6388 降到 5136
-    （−19.6%，向量逐条一致）；chunk 2/4/8/16 扫描决定 4；`--attn` 交错 A/B 中位数
-    mixed16 eager 12.155s vs sdpa 11.076s、单长文本 1.144s vs 0.937s；前缀 A/B 在
-    22 条 paraphrase 上 MRR 0.828（开）vs 0.773（关），30 条标题自检索 0.950 vs
-    0.961，故默认开启并保留 `--no-query-instruction` 开关；`kill -9` 后 launchd
-    0.27s 重新拉起、`/health` 5.74s 就绪，`bootout` 后搜索降级为
-    `fallback: "provider-error"`，`bootstrap` 后 2.7s 恢复且无需重新 warm。
-  - 未验证：绝对耗时随宿主负载漂移较大，README 只承诺相对收益；前缀结论来自单个
-    vault 的 22+30 条小样本，换 vault 需重新 A/B。
+- **A new local Qwen3-Embedding reference server toolkit at `tools/embed-server/`
+  (not published with the npm package).** A standard-library HTTP server implements
+  the 2.0.0 loopback provider contract: the official query instruction prefix,
+  last-token pooling, batching sorted by text length, SDPA attention, aborting
+  remaining batches after the client disconnects (fixing "requests the client
+  abandoned on a 5s timeout still hold server locks and compute, causing cascading
+  retry timeouts"), and `/health` reporting `attention`/`queryInstruction`. It
+  includes an idempotent `setup.sh` (uv venv, model download, LaunchAgent install)
+  and a README recording measured numbers.
+  - Evidence: sorting batches by length lowered the forward token count for a
+    representative 16-text payload from 6388 to 5136 (−19.6%, with per-vector
+    results identical); a chunk scan of 2/4/8/16 chose 4; interleaved `--attn` A/B
+    medians: mixed16 eager 12.155s vs sdpa 11.076s, single long text 1.144s vs
+    0.937s; prefix A/B gave MRR 0.828 (on) vs 0.773 (off) on 22 paraphrase queries
+    and 0.950 vs 0.961 on 30 title self-retrievals, so it is on by default with the
+    `--no-query-instruction` switch retained; after `kill -9`, launchd relaunches in
+    0.27s and `/health` is ready in 5.74s; after `bootout`, search degrades to
+    `fallback: "provider-error"`, and after `bootstrap` it recovers in 2.7s without
+    re-warming.
+  - Not verified: absolute timings drift considerably with host load, and the README
+    promises only relative gains; the prefix conclusion comes from a small sample of
+    22+30 items in a single vault, and switching vaults requires a fresh A/B.
 
 ## 2.0.0 — 2026-11-03
 
-- **破坏性变更：`retrievalEngine` 的默认值从 `lexical` 改为 `hybrid`。** 语义检索通道
-  现在默认在引擎上开启。`retrievalProvider` 仍然默认关闭且为空——每个字段描述的是运维
-  自己的本地服务，插件不会替你凭空造一个——所以**没有任何 provider 配置的默认行，读的
-  仍然是原样的 lexical 路径**：`services.search` 识别出「hybrid + provider 未启用」这一
-  对组合并直接走 lexical 的单次查询（不是 `searchHybrid` 配一个缺失的 runtime，那会白付
-  `HYBRID_LEXICAL_LIMIT` 的宽候选窗口并给数组挂上 hybrid 字段），返回值与 1.0.7 逐字节
-  相同。状态不静默：search 诊断事件报的是**配置要求的**引擎 `hybrid` 加
-  `fallback: provider-disabled`，所以运维能从诊断窗口看出「配置没有生效、为什么」。
-  - 兼容性分类：`retrievalEngine` 是 1.0.0 起承诺的配置键之一，默认值属于该承诺的一部分，
-    因此按 SemVer 走主版本号。六个 `mem_*` 工具名与参数、vault 协议（指针文件、frontmatter、
-    skill）都没有变化。
-  - 反过来，**AMD 前的旧配置显式写着 `retrievalEngine: lexical` 或 `sparse` 时行为完全不变**，
-    升级不会改动既有行的语义。
-  - 这一对默认值不再在配置加载时报错。1.0.7 里 `hybrid` 配未启用的 provider 会抛
-    `RangeError('retrievalProvider.enabled')`；既然它现在是出厂默认行，那个拒绝就必须撤掉，
-    否则插件装不上。仍然拒绝的是「provider 打开了但不能用」：非回环 endpoint、空白 model、
-    非正整数 dimensions，由 `validateProviderConfig` 在加载时就抛错。
-  - 证据：`node --test test/config.test.js test/services-hybrid.test.js
+- **Breaking change: the default of `retrievalEngine` changed from `lexical` to `hybrid`.** The semantic retrieval
+  channel is now on by default in the engine. `retrievalProvider` remains disabled and empty by default — each field
+  describes the operator's own local service, and the plugin will not conjure one for you — so **the default row
+  with no provider configuration still reads the original lexical path**: `services.search` recognizes the pair
+  "hybrid + provider not enabled" and goes straight to a single lexical query (not `searchHybrid` with a missing
+  runtime, which would pay the wide `HYBRID_LEXICAL_LIMIT` candidate window for nothing and hang hybrid fields on
+  the array), and the return value is byte-for-byte identical to 1.0.7. The state is reported, not left implicit:
+  the search diagnostic event reports the **configured** engine `hybrid` plus `fallback: provider-disabled`, so the
+  operator can see in the diagnostics window that the configuration is inert, and why.
+  - Compatibility classification: `retrievalEngine` is one of the configuration keys promised since 1.0.0, and the
+    default value is part of that promise, so SemVer takes a major version bump. The six `mem_*` tool names and
+    parameters, and the vault protocol (pointer file, frontmatter, skill), are all unchanged.
+  - Conversely, **old configurations from before this change that explicitly say `retrievalEngine: lexical` or
+    `sparse` behave exactly as before**; upgrading does not change the semantics of existing rows.
+  - This pair of defaults no longer errors at configuration load. In 1.0.7, `hybrid` with a disabled provider
+    threw `RangeError('retrievalProvider.enabled')`; since it is now the factory-default row, that rejection has to
+    go, or the plugin cannot be installed. What is still rejected is "provider enabled but unusable": non-loopback
+    endpoint, blank model, non-positive-integer dimensions — `validateProviderConfig` throws at load time.
+  - Evidence: `node --test test/config.test.js test/services-hybrid.test.js
     test/hybrid-recall.test.js test/hybrid-search.test.js test/search-engine.test.js`
-    69/69 通过。`test/services-hybrid.test.js` 新增一条「the shipped default row reads
-    lexically and says why」，钉住三件事：`validateConfig({}).retrievalEngine === 'hybrid'`、
-    `validateConfig({}).retrievalProvider.enabled === false`、以及默认行的命中数组
-    `retrievalEngine`/`hybridFallback` 都是 `undefined`（证明走的是纯 lexical 路径）、
-    而诊断是 `engine: 'hybrid'` + `fallback: 'provider-disabled'`。`test/config.test.js`
-    的默认值字面量与「hybrid 需要启用 provider」那条改成「默认这一对必须能加载」。
-  - 未验证：没有 provider 的真实升级路径（从 1.0.7 装好的现有 vault 升级到 2.0.0）只做了
-    离线验证，没有在真实会话里跑过一轮；「默认行逐字节等于 1.0.7」是对 `searchNotes` 的
-    调用参数与返回数组结构做的断言，不是对真实 vault 的逐字节比对。
+    69/69 pass. `test/services-hybrid.test.js` adds one case, "the shipped default row reads lexically and says
+    why", pinning three things: `validateConfig({}).retrievalEngine === 'hybrid'`,
+    `validateConfig({}).retrievalProvider.enabled === false`, and that the default row's hit array has
+    `retrievalEngine`/`hybridFallback` both `undefined` (proving it takes the pure lexical path), while the
+    diagnostic is `engine: 'hybrid'` + `fallback: 'provider-disabled'`. The default-value literal in
+    `test/config.test.js` and the "hybrid requires an enabled provider" case become "this default pair must be
+    loadable".
+  - Not verified: the real upgrade path without a provider (upgrading an existing vault installed at 1.0.7 to
+    2.0.0) was only checked offline and has not been run for a round in a real session; "the default row is
+    byte-for-byte equal to 1.0.7" is an assertion about the `searchNotes` call arguments and returned array shape,
+    not a byte-for-byte comparison against a real vault.
 
-- **recall 闸门增加校准过的语义分支：hybrid 融合排名前三的候选，只要 dense 分数 ≥ 0.92，
-  即使 token 命中数只有 1 也可通过闸门并注入摘录。** 词法闸门只认字面重叠，会把融合与
-  向量都判为高信的候选拒掉；新分支只对带 semantic-score/hybrid-rank 信号的 hybrid 命中
-  生效，token 分支与 lexical 默认路径完全不变。阈值按 e5-small 校准，换模型需重标。
-  - 证据：同一冻结 200 条语料，接受面 +16 个 top-3 槽位、其中 9 条相关；gate pass
-    24.6%→27.9%、in-gate precision 39.8%→41.8%、no-answer FPR 5.0% 不变、P@3 61.25%
-    不变；指代类第一次拿到注入（8 条、5 条相关，类内精度 62.5%）。阈值敏感性：
-    0.90 在 e5-small 上 gate pass 40.0% 但精度降到 36.5%，0.88 时 FPR 升到 62.5%，
-    0.94 只剩 40.3% 精度且指代无新增。`node --test test/prompt-recall.test.js` 15/15；
-    相关 8 个测试文件 156/156 通过。
-  - 未验证：真实会话里这条分支的触发频次；dense-only 命中注入的摘录是正文前 160 字、
-    不是查询居中的 ±60 字符窗口，生产注入文案未做 A/B。
+- **The recall gate gains a calibrated semantic branch: the top three candidates of hybrid fusion can pass the gate
+  and inject an excerpt if their dense score is ≥ 0.92, even with only 1 token hit.** The lexical gate recognizes
+  only literal overlap and rejects candidates that fusion and vectors both rate as high confidence; the new branch
+  applies only to hybrid hits carrying semantic-score/hybrid-rank signals, and the token branch and lexical default
+  path are completely unchanged. The threshold is calibrated on e5-small; changing the model requires
+  recalibration.
+  - Evidence: on the same frozen 200-item corpus, the acceptance surface gains +16 top-3 slots, 9 of them relevant;
+    gate pass 24.6%→27.9%, in-gate precision 39.8%→41.8%, no-answer FPR 5.0% unchanged, P@3 61.25% unchanged;
+    deictic queries receive injections for the first time (8 items, 5 relevant, 62.5% precision within the class).
+    Threshold sensitivity: 0.90 on e5-small gives gate pass 40.0% but precision drops to 36.5%; 0.88 raises the
+    FPR to 62.5%; 0.94 leaves only 40.3% precision and adds nothing for deictic queries.
+    `node --test test/prompt-recall.test.js` 15/15; the 8 related test files 156/156 pass.
+  - Not verified: how often this branch triggers in real sessions; the excerpt injected for a dense-only hit is the
+    first 160 characters of the body, not a ±60-character window centered on the query, and the production
+    injection copy has not been A/B tested.
 
-- **可选的 hybrid 检索引擎：FTS5 词法候选 + 本机回环 embedding 语义候选，按加权 RRF
-  融合；默认关闭，关闭时读路径逐字节保持原样。** `retrievalEngine: hybrid` 必须同时
-  `retrievalProvider.enabled: true`，endpoint 只接受回环地址，`model`/`dimensions`
-  决定向量文件，`timeoutMs` 限 50–5000，`rerank` 键仍保留但 hybrid 排序当前不使用
-  重排。向量存 `<dataRoot>/index/embeddings-<vaultHash16>-<modelHash16>-<dim>.json`：
-  按笔记内容哈希增量同步，损坏、维度不符或换模型时整份重建，写入原子化、无临时文件
-  残留；provider 失败时回退 lexical，并在 diagnostics 的 search 事件记录 fallback。
-  `lib/hybrid-search.js` 的 adaptive guard 在标题/短语命中或 token-hits ≥ 8 时保留
-  lexical 顺序。
-  - 证据：冻结 200 条语料 + 1361 条笔记快照，`P@3 44.4%→61.25%`、`P@1
-    32.5%→43.1%`、`recall@8 53.6%→68.6%`、`MRR 39.2%→52.3%`；五类 P@3 全部
-    持平或上升（exact 96.9 持平、paraphrase 53.1→84.4、concept 37.5→59.4、
-    cross-lingual 15.6→21.9、deictic 18.8→43.8）；`node --test test/config.test.js
-    test/retrieval-provider.test.js test/embedding-store.test.js test/hybrid-search.test.js
-    test/hybrid-recall.test.js test/services-hybrid.test.js` 全绿。
-  - 未验证：真实会话里的触发率与 900 字符注入预算；e5-base/768 没有任何报告；
-    rerank 路径未接入 hybrid，`rerank: true` 不改变混合排序。
+- **Optional hybrid retrieval engine: FTS5 lexical candidates + local loopback embedding semantic candidates, fused
+  by weighted RRF; off by default, and while off the read path stays byte-for-byte as before.**
+  `retrievalEngine: hybrid` requires `retrievalProvider.enabled: true`; the endpoint accepts loopback addresses
+  only; `model`/`dimensions` determine the vector file; `timeoutMs` is limited to 50–5000; the `rerank` key
+  remains, but hybrid ordering does not currently use reranking. Vectors are stored at
+  `<dataRoot>/index/embeddings-<vaultHash16>-<modelHash16>-<dim>.json`: synchronized incrementally by note content
+  hash, rebuilt in full on corruption, dimension mismatch or model change, with atomic writes and no leftover
+  temporary files; on provider failure it falls back to lexical and records the fallback in the search event of
+  diagnostics. The adaptive guard in `lib/hybrid-search.js` preserves lexical order on a title/phrase hit or
+  token-hits ≥ 8.
+  - Evidence: a frozen 200-item corpus + a 1361-note snapshot, `P@3 44.4%→61.25%`, `P@1 32.5%→43.1%`,
+    `recall@8 53.6%→68.6%`, `MRR 39.2%→52.3%`; all five P@3 classes stay level or rise (exact 96.9 level,
+    paraphrase 53.1→84.4, concept 37.5→59.4, cross-lingual 15.6→21.9, deictic 18.8→43.8);
+    `node --test test/config.test.js test/retrieval-provider.test.js test/embedding-store.test.js
+    test/hybrid-search.test.js test/hybrid-recall.test.js test/services-hybrid.test.js` all green.
+  - Not verified: the trigger rate in real sessions and the 900-character injection budget; there are no reports for
+    e5-base/768; the rerank path is not wired into hybrid, and `rerank: true` does not change hybrid ordering.
 
-- **recall 增加第三态 `near-miss`：语义接近但没有过闸门的候选只注入一行弱提示，
-  不带正文摘录。** 条件是 dense-only 候选的 semantic score ≥ 0.88 且 hybrid rank
-  ≤ 3，且通过与 `useful()` 相同的路径/索引/热层/状态资格检查；提示恒为一颗标题行
-  加一句“需要时用 mem_read 核实全文”。diagnostics 的 recall outcome 新增
-  `near-miss`。
-  - 证据：`node --test test/prompt-recall.test.js test/diagnostic-codec.test.js`
-    24/24 通过（含“恰好一行、不含 snippet”与“0.87 或 rank 4 不注入”两条）。
-  - 未验证：真实会话里 near-miss 的出现频次；语料评测只复算闸门，不回放注入文案。
+- **Recall gains a third state, `near-miss`: semantically close candidates that did not pass the gate inject only one
+  weak hint line, without a body excerpt.** The condition is a dense-only candidate with semantic score ≥ 0.88 and
+  hybrid rank ≤ 3, which also passes the same path/index/hot-layer/status eligibility checks as `useful()`; the
+  hint is always one title line plus one sentence, "use mem_read to verify the full text when needed". The
+  diagnostics recall outcome gains `near-miss`.
+  - Evidence: `node --test test/prompt-recall.test.js test/diagnostic-codec.test.js` 24/24 pass (including "exactly
+    one line, no snippet" and "0.87 or rank 4 does not inject").
+  - Not verified: how often near-miss occurs in real sessions; the corpus evaluation recomputes only the gate and
+    does not replay the injection copy.
 
-- **短追问把上一轮用户提示词作为 dense query 的上下文。** `lib/hooks.js` 只在会话
-  状态里记住最近一次提示词（2000 码点，dense 侧再截 400），不写盘、不进日志；
-  lexical 分支完全忽略它，因此关闭 provider 时行为不变。
-  - 证据：`test/hooks.test.js` 的 “a short follow-up carries the previous prompt as
-    dense context” 通过。
+- **A short follow-up uses the previous turn's user prompt as context for the dense query.** `lib/hooks.js`
+  remembers only the most recent prompt in session state (2000 code points, truncated to 400 more on the dense
+  side); it is not written to disk or logged, and the lexical branch ignores it completely, so behavior is
+  unchanged when the provider is off.
+  - Evidence: `test/hooks.test.js`'s "a short follow-up carries the previous prompt as dense context" passes.
 
-- **token 查询不再整表扫描 `notes_fts`：过滤列加一元 `+` 前缀、显式 bm25 列权重
-  `(10, 1, 4)`，让 SQLite 走 FTS 索引计划。** 旧的带项目/状态过滤的 FTS 查询被规划成
-  MULTI-INDEX OR，随后对整个虚拟表 SCAN 计算 bm25（同一条 SQL p50 202.5ms；无过滤时
-  1.82ms），是召回延迟的主因。源码校验同时按 `VERIFY_CONCURRENCY = 16` 分批并发，窗口
-  填充集合与串行逐条一致。
-  - 证据：40 条查询 lex8 p50 233.7ms→24.3ms、p95 268.9→57.5；冻结语料 lexical
-    p50 22.3ms / hybrid 121.2ms；质量指标逐位不变（lexical P@3 44.375%、hybrid
-    P@3 61.25%）；200 条 token 查询新旧 statement 的路径列表 0 差异；`test/search.test.js`
-    新增 EXPLAIN QUERY PLAN 断言（不含 MULTI-INDEX OR、含 notes_fts 虚拟表索引），
-    改动前失败、改动后 39/39 通过。并发校验只把 lex8 p50 压到 19.0ms（n=40，单机单次）。
-  - 未验证：其它 SQLite 版本的查询计划未逐个测量；并发校验在慢盘/网络盘上的收益未测。
+- **Token queries no longer scan the whole `notes_fts` table: filtered columns get a unary `+` prefix and explicit
+  bm25 column weights `(10, 1, 4)`, so SQLite uses the FTS index plan.** The old FTS query with project/status
+  filters was planned as MULTI-INDEX OR and then ran a SCAN of the entire virtual table to compute bm25 (p50 202.5ms
+  for the same SQL; 1.82ms without filters), the main cause of recall latency. Source verification is also batched
+  concurrently by `VERIFY_CONCURRENCY = 16`, and the set of window fills matches serial one-by-one processing.
+  - Evidence: 40 lex8 queries p50 233.7ms→24.3ms, p95 268.9→57.5; on the frozen corpus lexical p50 22.3ms / hybrid
+    121.2ms; quality metrics unchanged bit for bit (lexical P@3 44.375%, hybrid P@3 61.25%); the path lists of the
+    old and new statements for 200 token queries differ by 0; `test/search.test.js` adds EXPLAIN QUERY PLAN
+    assertions (no MULTI-INDEX OR, includes the notes_fts virtual-table index), which fail before the change and
+    pass 39/39 after; concurrent verification only brings lex8 p50 down to 19.0ms (n=40, single machine, single
+    run).
+  - Not verified: query plans for other SQLite versions were not measured one by one; the benefit of concurrent
+    verification on slow or network disks was not measured.
 
-- **recall 闸门的 token 分支从至多 4 个 token 命中提高到 6 个；标题/短语分支不变。**
-  旧闸门在 hybrid 候选上通过 47.1% 的 top-3 而只有 27.9% 精确率、no-answer 控制项
-  32.5% 被放行；新阈值（6 个命中，floor 仍为 3–4、取二者较大）把接受面收窄到真正有
-  字面证据的候选。Phase 2 只改接受/拒绝，不改排序。
-  - 证据：同一语料 hybrid `in-gate precision 27.9%→39.8%`、`no-answer FPR
-    32.5%→5.0%`；lexical `20.1%→33.8%`、`50.0%→2.5%`；两份报告的 P@1/P@3/
-    recall@8/MRR 与各自旧闸门版本逐位相同。`node --test
-    test/prompt-recall.test.js test/architecture.test.js` 全绿。
-  - 延迟（2026-11-03 复测）：冻结语料上 hybrid p50 从 444.6ms 降到 121.2ms，Phase 1
-    验收的 350ms 绝对上限已满足；但同一轮修复把 lexical 自身从 233.4ms 降到 22.3ms，
-    于是「≤ 1.5× lexical」的相对说法不再成立（hybrid 约 5.4×，差的 ~99ms 是每次查询一次
-    回环 embedding 往返）。两项都记录在
-    `docs/validation/retrieval-latency-and-semantic-gate-2026-11-03.md`；不宣称相对达标。
+- **The recall gate's token branch rises from at most 4 token hits to 6; the title/phrase branch is unchanged.**
+  The old gate accepted 47.1% of hybrid top-3 candidates but had only 27.9% precision, and let 32.5% of no-answer
+  controls through; the new threshold (6 hits; the floor is still 3–4, with the larger of the two applying)
+  narrows the acceptance surface to candidates with real literal evidence. Phase 2 changes only acceptance and
+  rejection, not ranking.
+  - Evidence: on the same corpus, hybrid `in-gate precision 27.9%→39.8%`, `no-answer FPR 32.5%→5.0%`; lexical
+    `20.1%→33.8%`, `50.0%→2.5%`; P@1/P@3/recall@8/MRR in both reports are bit-for-bit identical to their respective
+    old-gate versions. `node --test test/prompt-recall.test.js test/architecture.test.js` all green.
+  - Latency (re-measured 2026-11-03): on the frozen corpus hybrid p50 drops from 444.6ms to 121.2ms, meeting the
+    absolute 350ms ceiling of the Phase 1 acceptance; but the same round of fixes brought lexical itself from
+    233.4ms to 22.3ms, so the relative statement "≤ 1.5× lexical" no longer holds (hybrid is about 5.4×, the ~99ms
+    difference being one loopback embedding round trip per query). Both facts are recorded in
+    `docs/validation/retrieval-latency-and-semantic-gate-2026-11-03.md`; no relative target is claimed.
 
 
-- **诊断窗口补齐召回漏斗：新增 `search` 事件，`recall` 带 `accepted`/`injected`，`brief` 的 injected 事件带 `chars`。**
-  过去只能看到召回的结果状态，无法区分「闸门接受了几条」「最终注入了几条」「简报注入多少字符」；
-  `mem_search` 更不产生任何事件，评估时读不到工具侧检索。现在 `lib/debug.js` 的事件白名单加
-  `search`（落在 skill 与 recall 之间）、FIELDS 加两个非负整数字段；`lib/services.js` 的
-  `services.search` 计时并记录 `ok`/`failed` 后原样返回或重抛；`lib/prompt-recall.js` 的每个
-  决策携带 accepted/injected；`lib/hooks.js` 落库两个计数与简报字符数。事件仍然内容无涉：
-  不记录 query、路径或标题。
-  - 证据：`node --test test/debug.test.js test/prompt-recall.test.js test/diagnostic-codec.test.js`
-    35/35 通过；`test/tools.test.js` 41/41；`test/hooks.test.js` 64 通过、唯一失败是
-    `lib/services.js` 架构预算（1,920→1,968 行），预算 1,950→2,000 并注明换来的行为；
-    `test/architecture.test.js` 8/8；完整套件 `npm test`：1,505 项、1,504 通过、0 失败、1 跳过（197 s）。
-  - 未测：新增事件与字段尚未在真实会话的诊断窗口里采到样本（本轮改动未提交，诊断环仍是
-    33 run / 3,219 events 的旧窗口）；等 Phase 1 在真实会话上复核。
+- **The diagnostics window fills out the recall funnel: a new `search` event, `recall` carries
+  `accepted`/`injected`, and `brief`'s injected event carries `chars`.** Previously only the recall outcome state
+  was visible, so one could not distinguish "how many the gate accepted", "how many were finally injected" and
+  "how many characters the brief injected"; `mem_search` produced no event at all, so tool-side retrieval could
+  not be read during evaluation. Now the event allowlist in `lib/debug.js` adds `search` (placed between skill and
+  recall) and FIELDS adds two non-negative integer fields; `services.search` in `lib/services.js` times the call,
+  records `ok`/`failed`, then returns or rethrows unchanged; each decision in `lib/prompt-recall.js` carries
+  accepted/injected; `lib/hooks.js` persists the two counts and the brief character count. Events remain
+  content-free: no query, path or title is recorded.
+  - Evidence: `node --test test/debug.test.js test/prompt-recall.test.js test/diagnostic-codec.test.js` 35/35 pass;
+    `test/tools.test.js` 41/41; `test/hooks.test.js` 64 pass, the only failure being the `lib/services.js`
+    architecture budget (1,920→1,968 lines), budget 1,950→2,000 with the behavior it buys noted;
+    `test/architecture.test.js` 8/8; the full suite `npm test`: 1,505 items, 1,504 pass, 0 fail, 1 skipped (197 s).
+  - Not tested: the new event and fields have not yet been sampled in the diagnostics window of a real session
+    (this round's changes are uncommitted, and the diagnostics ring is still the old 33 run / 3,219 events window);
+    waiting for Phase 1 review in a real session.
 
-- **三个模块的尺寸预算按实测抬升：`lib/note-health.js` 300→400、`lib/vault.js` 1800→1850、
-  `lib/curation-scan.js` 1350→1450。** 分别由行内代码链接审计（344 行实测）、非 git 祖先指针
-  （1,809 行实测）、deadline 先于 manifest 遍历（1,392 行实测）带来，沿用「实测 +30 向上取整
-  到 50」的既有规则；理由写在 `test/architecture.test.js` 的预算表注释里，包括每条增长换来的
-  行为，而没有新增模块或层。
-  - 证据：`node --test test/architecture.test.js` 8/8 通过。
+- **Three modules' size budgets rise based on measured lines: `lib/note-health.js` 300→400, `lib/vault.js`
+  1800→1850, `lib/curation-scan.js` 1350→1450.** These come respectively from inline-code link auditing (344 lines
+  measured), non-git ancestor pointers (1,809 lines measured) and deadline-before-manifest traversal (1,392 lines
+  measured), following the existing rule of "measured + 30, rounded up to the next 50"; the rationale is in the
+  budget-table comments in `test/architecture.test.js`, including the behavior each increase buys, with no new
+  module or layer added.
+  - Evidence: `node --test test/architecture.test.js` 8/8 pass.
 
-- 证据（整套门禁）：`npm run check` 退出码 0——lint、`format:check`、`types` 通过，测试套件
-  1,549 项 1,548 通过 / 0 失败 / 1 跳过（161.3 s），`verify-pack` 与真实 tarball 校验通过
-  （92 个条目 / 82 个 lib 模块）。
+- Evidence (the whole gate): `npm run check` exits 0 — lint, `format:check` and `types` pass, the test suite is
+  1,549 items with 1,548 pass / 0 fail / 1 skipped (161.3 s), and `verify-pack` and the real tarball check pass
+  (92 entries / 82 lib modules).
 
-- **慢模型（如 e5-base/768）首次 embedding 预热不再必然超时：超过 provider 时限的批次会
-  递归二分到能在时限内返回的切片。** 默认批大小 16，1200 码点正文在 CPU 上约 5.4s/批，
-  超过 `timeoutMs` 允许的 5000ms 上限，e5-base 因此永远 warm 不出来。
-  `lib/embedding-store.js` 只在 `provider-timeout` 且切片大于 1 时二分，单条仍超时就如实
-  报错，`batches` 只统计成功请求。
-  - 证据：`node --test test/embedding-store.test.js` 15/15；新增「timed-out batch is
-    bisected」与「timeout on a single text is reported」两条；e5-base 预嵌入 1361 条
-    笔记 171 批、423s 完成，同一 harness 上 P@3 62.5%、in-gate 40.0%、FPR 2.5%。
-  - 未验证：其它慢模型的实际批大小与收益未逐个测。
+- **Warming the first embedding with a slow model (e.g. e5-base/768) no longer necessarily times out: batches that
+  exceed the provider timeout are recursively bisected down to slices that can return within the limit.** With a
+  default batch size of 16, a 1200-code-point body takes about 5.4s per batch on CPU, above the 5000ms ceiling
+  allowed by `timeoutMs`, so e5-base could never warm up. `lib/embedding-store.js` bisects only on
+  `provider-timeout` when the slice is larger than 1; a single item that still times out reports the error
+  truthfully, and `batches` counts only successful requests.
+  - Evidence: `node --test test/embedding-store.test.js` 15/15; two new cases, "timed-out batch is bisected" and
+    "timeout on a single text is reported"; e5-base pre-embedding 1361 notes finished in 171 batches and 423s, with
+    P@3 62.5%, in-gate 40.0%, FPR 2.5% on the same harness.
+  - Not verified: the actual batch size and benefit of other slow models were not measured one by one.
 
-- **链接目标本身引用行内代码的活链接不再被误报为 `dead-wikilink`。** `noteLinkAudit` 原来先用
-  `proseWithoutCode` 把行内代码整段抹成空格、再从抹过的行里抽 wikilink，于是目标里带代码的
-  链接会被打残成不存在的路径：真实 vault 中 `Conventions/index.md:87` 指向
-  `` …/绝不替用户修改配置文件（含 `$DSH_HOME cordis.patch.yml`）.md `` 的链接（文件存在）、
-  `Inbox/index.md:36` 与 `Decisions/index.md:40` 的同形提案都是这样产生的，curation 会把它们
-  当成待处理的断链。现在 `lib/note-health.js` 增加 `proseLines()`、`inlineCodeSpans()` 与
-  `insideSpans()`，审计逐行扫原文、只跳过开口 `[[` 落在代码 span 内的匹配，目标取原文；
-  `proseWithoutCode` 仍只服务语言检查，输出不变。
-  - 证据：`node --test test/curation-scan.test.js test/lint.test.js` 54/54 通过。新增用例
-    「a live link whose target quotes inline code is not read as dead」在改动前失败
-    （actual `['Projects/p/Conventions/含   的约定']`）、改动后通过。
+- **A live link whose target itself quotes inline code is no longer falsely reported as `dead-wikilink`.**
+  `noteLinkAudit` used to blank inline code out of the line as spaces with `proseWithoutCode` and then extract
+  wikilinks from the blanked line, so a link whose target contained code was mangled into a nonexistent path: in a
+  real vault, the link at `Conventions/index.md:87` pointing to
+  `` …/绝不替用户修改配置文件（含 `$DSH_HOME cordis.patch.yml`）.md `` (the file exists), and the same-shaped
+  proposals at `Inbox/index.md:36` and `Decisions/index.md:40`, were all produced this way, and curation would treat
+  them as pending broken links. Now `lib/note-health.js` adds `proseLines()`, `inlineCodeSpans()` and
+  `insideSpans()`; the audit scans the original line by line and skips only matches whose opening `[[` falls inside
+  a code span, taking the target from the original text; `proseWithoutCode` still serves only the language check,
+  with unchanged output.
+  - Evidence: `node --test test/curation-scan.test.js test/lint.test.js` 54/54 pass. The new case "a live link whose
+    target quotes inline code is not read as dead" fails before the change (actual
+    `['Projects/p/Conventions/含   的约定']`) and passes after.
 
-- **非 git 目录树的子目录会话复用祖先指针，不再静默分裂成第二个项目。** `resolveBinding`
-  过去只在 `cwdReal` 精确位置读 `.obsidian-mem`：在 `root` 做过 `bind local` 之后，从
-  `root/src` 开的会话拿到 `no-git-root` 并提示再绑一次，照做会铸出第二个 projectId
-  （实测 root `7bbe7fa3-…` 与 src `19ada2c8-…` 两个 id），同一目录树的记忆被拆成两半。
-  现在 `lib/vault.js` 新增 `findPointerRoot()`，镜像 `findGitRoot()` 从 cwd 向上找最近的
-  指针：最近祖先优先、不跟随 symlink、损坏的指针也采纳（目录本身就是绑定证据）；无 git 根时
-  `resolveBinding` 改用它，`fork`/`retain` 也作用于持指针的 root，损坏祖先指针报精确的
-  `pointer-*` 而不是被吞成 `no-git-root`。探测只做 lstat，读路径绝不铸新指针，真正未绑定的
-  目录仍照旧拒绝。
-  - 证据：`node --test test/binding.test.js` 73/73 通过（66 条基线 + 7 条新增，新增用例中
-    6 条在改动前失败）；`test/lint.test.js` 33/33 通过。git worktree 的绑定语义未变，
-    1.0.7 的两条回归保持通过。
+- **A subdirectory session in a non-git tree reuses the ancestor pointer, no longer silently splitting into a second
+  project.** `resolveBinding` used to read `.obsidian-mem` only at the exact `cwdReal` location: after `bind local`
+  in `root`, a session opened from `root/src` got `no-git-root` and was asked to bind again, and doing so would
+  mint a second projectId (measured: root `7bbe7fa3-…` and src `19ada2c8-…` are two ids), splitting one directory
+  tree's memory in half. Now `lib/vault.js` adds `findPointerRoot()`, mirroring `findGitRoot()` by walking upward
+  from cwd to the nearest pointer: the nearest ancestor wins, symlinks are not followed, and a corrupt pointer is
+  also adopted (the directory itself is evidence of binding); without a git root, `resolveBinding` uses it,
+  `fork`/`retain` also act on the pointer-holding root, and a corrupt ancestor pointer reports the precise
+  `pointer-*` instead of being swallowed as `no-git-root`. Probing only does lstat, the read path never mints a new
+  pointer, and a truly unbound directory is still refused as before.
+  - Evidence: `node --test test/binding.test.js` 73/73 pass (66 baseline + 7 new, 6 of the new cases failing before
+    the change); `test/lint.test.js` 33/33 pass. Git worktree binding semantics are unchanged, and the two 1.0.7
+    regressions still pass.
 
-- **索引就地修复一条过期候选后重新应用检索过滤，被编辑出范围的来源不会再泄漏一次。**
-  `verifyCandidate` 会重新解析一条源文件已变的候选并回写，但它只重查 `status`，没有重放
-  `matchesFilters`：一条被改成 superseded 的约定会在重新索引的那次搜索里仍被返回、下一次
-  搜索才消失——一次性泄漏。现在候选把 `plan.filters` 带进校验，回写后若不匹配即返回 null；
-  候选窗口本来就是用旧缓存事实选出的，这个重查补的正是那段时间差。
-  - 证据：新增 `test/search-source-eligibility.test.js` 3 条（默认搜索不再返回改为 superseded
-    的笔记、`includeHistory` 仍可见；type 改变后旧 type 下消失、新 type 下可见；项目移动后
-    旧 scope 下消失、`scope='all'` 可见），改动前 3/3 失败（actual
-    `['Projects/elig--5f1b2d3c/Pitfalls/race.md']`），改动后通过；配套检索套件 36/36 通过，
-    加 `test/search-engine.test.js` 47/47 通过。
+- **In-place repair of one stale candidate during indexing re-applies the retrieval filters, so a source edited out
+  of scope no longer leaks once.** `verifyCandidate` re-parses a candidate whose source file changed and writes it
+  back, but it only re-checks `status` and does not replay `matchesFilters`: a convention changed to superseded
+  would still be returned in the search that re-indexed it and disappear only on the next search — a one-time leak.
+  Now the candidate carries `plan.filters` into verification and returns null after the write-back if it no longer
+  matches; the candidate window was chosen from old cached facts, and this recheck closes exactly that gap.
+  - Evidence: a new `test/search-source-eligibility.test.js` with 3 cases (default search no longer returns a note
+    changed to superseded, while `includeHistory` still sees it; after a type change it disappears under the old
+    type and is visible under the new; after a project move it disappears under the old scope and is visible under
+    `scope='all'`), 3/3 failing before the change (actual
+    `['Projects/elig--5f1b2d3c/Pitfalls/race.md']`) and passing after; the companion retrieval suites 36/36 pass,
+    plus `test/search-engine.test.js` 47/47.
 
-- **搜索的截断事实穿过 service 与工具边界，`mem_search` 现在返回 `truncated`、
-  `truncationReason`、`candidateWindow`、`rowsExamined`、`candidatesScored`。** 索引层早就把
-  这五个 non-enumerable 事实挂在命中数组上，但 `lib/services.js` 的 `hits.map(toHitView)` 与
-  `lib/tool-registry.js` 的 `{ hits }` 把它们丢光：被候选窗口截断的搜索看起来和完整成功一样。
-  现在 `lib/tool-schema.js` 导出 `SEARCH_FACTS` 与 `searchEnvelope()`（以 `Array.from` 复制出
-  干净数组，再把存在的字段放进信封——带 non-enumerable 属性的数组不是宿主 lossless-JSON
-  快照接受的“未装饰”数组，直接透传会被判 `returned invalid output`）；`services.search` 用
-  `projectHits()` 让 service 边界保留这些事实，`mem_search` 返回信封，Codex MCP 适配器同样
-  改用 `searchEnvelope()`，否则 JSON 序列化会静默丢弃。schema 把这五个字段列为可选，因为
-  测试替身仍可能只返回 `{ hits }`。
-  - 证据：新增 `test/retrieval-envelope.test.js` 3 条（`limit:1` 触发窗口：`truncated:true`、
-    `candidate-window:24`、24/25/24；无匹配查询：`truncated:false`、
-    `truncationReason:null`、`candidatesScored:0`；service 边界的事实存在且 non-enumerable），
-    改动前 3/3 失败（undefined），改动后 3/3 通过；`test/tools.test.js`、
-    `tools-facade`、`codex-mcp`、`export-surface` 共 61/61 通过，Codex 的 round-trip 断言
-    信封字段而不是裸数组。
+- **Search truncation facts cross the service and tool boundary: `mem_search` now returns `truncated`,
+  `truncationReason`, `candidateWindow`, `rowsExamined` and `candidatesScored`.** The index layer had long attached
+  these five non-enumerable facts to the hit array, but `hits.map(toHitView)` in `lib/services.js` and the
+  `{ hits }` in `lib/tool-registry.js` threw them all away: a search truncated by the candidate window looked just
+  like a complete success. Now `lib/tool-schema.js` exports `SEARCH_FACTS` and `searchEnvelope()` (which copies out
+  a clean array with `Array.from` and then puts the fields that exist into the envelope — an array with
+  non-enumerable properties is not the "undecorated" array the host's lossless-JSON snapshot accepts, and passing
+  it through would be judged `returned invalid output`); `services.search` uses `projectHits()` so the service
+  boundary preserves these facts, `mem_search` returns the envelope, and the Codex MCP adapter also switches to
+  `searchEnvelope()`, since JSON serialization would silently drop them otherwise. The schema lists the five fields
+  as optional, because test doubles may still return only `{ hits }`.
+  - Evidence: a new `test/retrieval-envelope.test.js` with 3 cases (`limit:1` triggers the window: `truncated:true`,
+    `candidate-window:24`, 24/25/24; a no-match query: `truncated:false`, `truncationReason:null`,
+    `candidatesScored:0`; facts exist at the service boundary and are non-enumerable), 3/3 failing before the change
+    (undefined) and 3/3 passing after; `test/tools.test.js`, `tools-facade`, `codex-mcp` and `export-surface` 61/61
+    pass together, and the Codex round-trip asserts envelope fields rather than a bare array.
 
-- **同一用户回合里的 prompt recall 与 failure recall 共用一份 `recallBudgetChars`，一步最多
-  注入一份检索结果、一回合合计不超过 900 码点。** 两个触发点原来各自用满 900：prompt 查找
-  每轮一次，failure 查找在同一回合的后一个 step 还能再花 900，实测一轮注入 1,135 cp。现在
-  `lib/hooks.js` 在换回合时重置 `recallTurn`/`recallSpentChars`，两处都先读剩余额度、按实际
-  注入扣减；failure 触发在余量不足 90 码点时不再计算查询（不消费这条 run，留到后续回合），
-  “一步最多一次检索”的既有约束不变。
-  - 证据：`node --test test/hooks.test.js` 57/57 通过。新增用例在改动前失败
-    （`the turn injected 1135 cp, over the 900 ceiling`），改动后断言两次注入合计 ≤900、
-    第二次 ≤900−第一次、诊断 `chars` 等于实际注入长度；另加一条「新回合重置预算」。
-    prompt-recall、recall-eligibility、retrieval-*、delivery-integration 回归 44/44 通过。
+- **Prompt recall and failure recall in the same user turn share one `recallBudgetChars`: at most one retrieval
+  result is injected per step, and the total per turn does not exceed 900 code points.** The two triggers each used
+  to spend a full 900: the prompt lookup once per turn, and the failure lookup another 900 at a later step in the
+  same turn, measured at 1,135 cp injected in one turn. Now `lib/hooks.js` resets `recallTurn`/`recallSpentChars`
+  when the turn changes, and both sites first read the remaining budget and deduct what is actually injected; the
+  failure trigger no longer computes a query when fewer than 90 code points remain (it does not consume that run
+  and leaves it for a later turn), and the existing "at most one retrieval per step" constraint is unchanged.
+  - Evidence: `node --test test/hooks.test.js` 57/57 pass. The new case fails before the change
+    (`the turn injected 1135 cp, over the 900 ceiling`) and after it asserts the two injections total ≤900, the
+    second ≤900−first, and that diagnostics `chars` equals the actual injected length; another case covers
+    "a new turn resets the budget".
+    prompt-recall, recall-eligibility, retrieval-* and delivery-integration regressions 44/44 pass.
 
-- **curation 的墙钟截止时间在遍历 manifest 之前生效，超时的 pass 不再先读完整棵树再宣称
-  覆盖。** `maxMs` 原来在 `walkManifest` 返回之后才第一次检查，一次 pass 可以先付掉整个目录树
-  的 readdir，`maxMs:0` 的测试甚至还能拿到游标。现在 `lib/curation-scan.js` 的 deadline 谓词在
-  进入 walk 前和每读一个目录前各查一次（只读时钟，不新增 I/O）；被截止的 walk 报
-  `time-budget`、`manifest.truncated:true`（其 `count` 是下界）、不发布游标、也不再枚举 vault
-  根目录，部分指纹不会与游标比较出一次假的“manifest 已移动”。
-  - 证据：`test/curation-scan.test.js` 新增两条（`maxMs:0` → count 0、truncated、cursor
-    null；12 个目录的步进时钟在树中途停下 → 0 < count < 全体、`time-budget`、游标保持
-    不变），与 `test/curation-proposals.test.js` 共 38/38 通过，全部 9 个 curation 测试文件
-    134/134 通过；改动前 4 条 deadline 用例有 3 条失败（cursor 对象、count 11≠0、
-    「未在整树前停下」）。
+- **Curation's wall-clock deadline takes effect before traversing the manifest, so a timed-out pass no longer reads
+  the whole tree before claiming coverage.** `maxMs` used to be checked for the first time after `walkManifest`
+  returned, so a pass could first pay for the whole directory tree's readdir, and the `maxMs:0` test could even get
+  a cursor. Now the deadline predicate in `lib/curation-scan.js` is checked before entering the walk and before
+  reading each directory (reading only the clock, adding no I/O); a cut-off walk reports `time-budget` and
+  `manifest.truncated:true` (whose `count` is a lower bound), publishes no cursor, and no longer enumerates the
+  vault root either, so a partial fingerprint will not compare against the cursor and produce a false "manifest
+  moved".
+  - Evidence: `test/curation-scan.test.js` adds two cases (`maxMs:0` → count 0, truncated, cursor null; a stepped
+    clock over 12 directories stops mid-tree → 0 < count < total, `time-budget`, cursor stays unchanged), 38/38
+    pass together with `test/curation-proposals.test.js`, and all 9 curation test files 134/134 pass; before the
+    change, 3 of the 4 deadline cases fail (cursor object, count 11≠0, "did not stop before the whole tree").
 
-- **被预算截断的 hot 增量简报给出回到被省略条目的真实路由，不再只剩一个 `omitted N`。**
-  delta 模式没有自己的可翻页 section key，因此一直关掉 coverage note，截断时只打印短计数，
-  被省略的变更条目要等 hot 下一次变化才可能重试。现在 `lib/brief-coverage.js` 的
-  `composeBrief` 增加可选 `omissionNotice(coverage)`，注释链变成 coverage note → caller
-  route → 短计数，预算不够时先退掉 route 也绝不拒绝简报；`lib/brief.js` 的 delta 分支用
-  `mem_brief(section="hot", offset=N, limit=20)` 指向首个被丢弃变更条目的 hot 页位置
-  （`pageBrief` 的 hot 页顺序就是 `hot.items` 过滤可注入 section，同一个事实源，没有第二份
-  清单；定位不到时退回 `mem_read(path=hot 文件)`）。代价明确：route 与正文抢同一个预算，
-  700 cp 的紧预算下 route 优先、0 条变更正文进入简报（此前是 1 条正文、0 条路由）——一个能
-  翻页的省略，比一条露出来、其余看不见的正文更接近可恢复。
-  - 证据：`node --test test/brief.test.js test/brief-page.test.js test/hot-delivery.test.js`
-    共 66/66 通过。新增 `assertHotRoute` 助手解析简报里的路由、用真实 `pageBrief` 翻到该页，
-    并断言首个被丢弃条目的稳定 id 在页上；独立探针（全新 vault、3 条 455 cp 变更条目）在
-    budget 700 得到 offset=1、页返回 A/B/C、首个 id 可解析，budget 900 得到 offset=2、页从 B
-    起且不含已展示的 A；完整 delta 不带路由、截断的 delta 带路由，两者都被钉住。
+- **A hot incremental brief truncated by its budget gives a real route back to the omitted items instead of leaving
+  only `omitted N`.** Delta mode has no pageable section key of its own, so it always turned off the coverage note
+  and printed only a short count on truncation; omitted change items could be retried only at the next hot change.
+  Now `composeBrief` in `lib/brief-coverage.js` accepts an optional `omissionNotice(coverage)`, and the note chain
+  becomes coverage note → caller route → short count; when the budget is tight it drops the route first and never
+  refuses the brief; the delta branch in `lib/brief.js` uses `mem_brief(section="hot", offset=N, limit=20)` to
+  point at the hot page position of the first dropped change item (the hot page order in `pageBrief` is
+  `hot.items` filtered to injectable sections — the same source of truth, with no second list; when it cannot be
+  located it falls back to `mem_read(path=hot 文件)`). The cost is explicit: route and body compete for the same
+  budget; at a tight 700 cp budget the route wins and 0 change bodies enter the brief (previously 1 body and 0
+  routes) — an omission you can page through is closer to recoverable than one body exposed while the rest are
+  invisible.
+  - Evidence: `node --test test/brief.test.js test/brief-page.test.js test/hot-delivery.test.js` 66/66 pass. A new
+    `assertHotRoute` helper parses the route in the brief, turns to that page with the real `pageBrief`, and
+    asserts the stable id of the first dropped item is on the page; an independent probe (a fresh vault, 3 change
+    items of 455 cp each) gets offset=1 at budget 700, with the page returning A/B/C and the first id resolvable,
+    and offset=2 at budget 900, with the page starting at B and not containing the already-shown A; a complete
+    delta carries no route and a truncated delta does, and both are pinned.
 
 ## 1.0.7 — 2026-11-02
 
 ### Fixed
 
-- **非 git 目录 `bind local` 后跨会话写入不再报 `no-git-root`。** `resolveBinding` 原来在
-  读指针之前就按「没有 git 根」拒绝，而 `mem_write` 走只读探针（`mode: 'show'`）永远拿不到
-  `bind local` 已写出的 `.obsidian-mem`，已绑定的 scratch 目录于是在后续会话永久只读。
-  现在拒绝前先探测 `cwdReal/.obsidian-mem`：有既有指针就采纳、没有照旧拒绝；探测只采纳、
-  绝不铸新指针。`fork`/`retain` 保持原 git worktree 语义。新增回归测试
-  `test/binding.test.js`「a non-git directory with an existing pointer stays bound on the read path」。
+- **Writing across sessions after `bind local` in a non-git directory no longer reports `no-git-root`.**
+  `resolveBinding` used to refuse with "no git root" before reading the pointer, while `mem_write` goes through the
+  read-only probe (`mode: 'show'`) and could never obtain the `.obsidian-mem` that `bind local` had written; a
+  bound scratch directory therefore stayed permanently read-only in later sessions. Now `cwdReal/.obsidian-mem` is
+  probed before refusing: an existing pointer is adopted, and without one it refuses as before; probing only adopts
+  and never mints a new pointer. `fork`/`retain` keep their original git worktree semantics. New regression test
+  `test/binding.test.js` "a non-git directory with an existing pointer stays bound on the read path".
 
 ## 1.0.6 — 2026-11-02
 
 ### Added
 
-- **图谱默认按记忆类型上色，采用一组莫兰迪（灰调低饱和）配色。** 颜色组不再默认为空：
-  决策 `[type:decision]` `#7b8ea6`、约定 `[type:convention]` `#8ba084`、踩坑
-  `[type:gotcha]` `#ab817c`、文档 `[type:doc]` `#b39b6f`、术语表 `[type:glossary]`
-  `#9a8aa0`。这五组是普通颜色组，查询、色块、删除与「恢复默认设置」都按既有行为处理，
-  渲染器与 `matches()` 没有新分支；管理笔记（hub/hot/session-log/method）、未分类笔记
-  和未创建目标继续用主题中性色，悬停与记忆调用仍是强调色。填充对比度按主题节点底色
-  实测：深色 4.89–6.22:1、浅色 2.48–3.15:1——莫兰迪灰调在浅色下低于 WCAG 文本 4.5:1，
-  类型识别同时由颜色组查询与筛选保留。色值、取色过程与中性色清单见
-  `docs/obsidian-graph-source.md` 新增的「2026-11-01 — 按记忆类型的莫兰迪默认色组」
-  一节；README 双语图谱段落同步更新。
+- **Graph colors by memory type by default, using a Morandi (grayish, low-saturation) palette.** Color groups are no
+  longer empty by default: decision `[type:decision]` `#7b8ea6`, convention `[type:convention]` `#8ba084`, gotcha
+  `[type:gotcha]` `#ab817c`, doc `[type:doc]` `#b39b6f`, glossary `[type:glossary]` `#9a8aa0`. These five are
+  ordinary color groups: query, swatch, deletion and "restore default settings" all follow existing behavior, with
+  no new branch in the renderer or `matches()`; management notes (hub/hot/session-log/method), untyped notes and
+  unresolved targets keep theme neutral colors, while hover and memory calls stay accent colors. Fill contrast
+  measured against the theme node background: dark 4.89–6.22:1, light 2.48–3.15:1 — the Morandi grays are below the
+  WCAG 4.5:1 text threshold in light mode, and type recognition is still kept through the color-group query and
+  filter. For color values, the sampling process and the neutral-color list, see the new section
+  "2026-11-01 — Morandi default color groups by memory type" in `docs/obsidian-graph-source.md`; the bilingual
+  graph paragraphs in the README are updated in sync.
 
 ### Changed
 
-- **图谱设置记录版本升到 2，v1 记录整条失效一次。** v1 的默认颜色组是空列表，而读取时
-  分不清「旧的空默认」与「用户把色组删光了」；不升版本，新的按类型预置会被旧记录盖住。
-  升版本后旧记录回落到新默认值一次，下一次写入起按 2 保存；此后在同一版本内删空色组
-  仍然是删空，刷新不会复活。
-- **`lib/client.js` 的尺寸预算由 1700 抬到 1750 行**（实测 1,711 行，按「实测 + 30 向上
-  取整」的既有规则），理由写在 `test/architecture.test.js` 的预算表注释里：新增的是五组
-  预置与其说明注释，渲染路径没有新增代码。
+- **The graph settings record version rises to 2, and v1 records are invalidated once as a whole.** The v1 default
+  color groups were an empty list, and on read there is no way to distinguish "the old empty default" from "the
+  user deleted all color groups"; without a version bump, the new type-based presets would be shadowed by old
+  records. After the bump, old records fall back to the new defaults once and are saved as 2 from the next write;
+  from then on, emptying the color groups within the same version still means empty and does not come back on
+  refresh.
+- **The size budget of `lib/client.js` rises from 1700 to 1750 lines** (1,711 lines measured, per the existing
+  "measured + 30 and round up" rule), with the rationale in the budget-table comments of
+  `test/architecture.test.js`: what was added is the five presets and their explanatory comments, with no new code
+  in the render path.
 
-- 证据：`node --test test/graph-settings.test.js test/panel-client.test.js` 44/44 通过
-  （新增一例真实渲染 `GraphCanvas`、读它交给渲染器的 `model.colors`，钉住五个类型各自的
-  颜色与 hub/untyped/unresolved 的 `undefined`；英文控件测试改为先断言五组预置、再断言
-  新增组排在其后；`graph-settings` 的默认值与版本断言同步到 v2，并补「v1 记录被丢弃」
-  「删空色组保持删空」两例）。完整 `npm run check` 退出码 0：lint、格式与类型检查通过，
-  1,480 项测试 1,479 通过 / 0 失败 / 1 跳过，`verify-pack` 与真实 tarball 校验通过
-  （89 个条目 / 79 个 lib 模块）。
+- Evidence: `node --test test/graph-settings.test.js test/panel-client.test.js` 44/44 pass (one new case renders
+  `GraphCanvas` for real, reads the `model.colors` it hands the renderer, and pins each of the five types' colors
+  and `undefined` for hub/untyped/unresolved; the English control test now asserts the five presets first and then
+  that the newly added group is ordered after them; `graph-settings` default and version assertions move to v2,
+  with two added cases, "v1 records are discarded" and "an emptied color group stays empty"). The full
+  `npm run check` exits 0: lint, formatting and type checks pass, 1,480 tests with 1,479 pass / 0 fail / 1 skipped,
+  and `verify-pack` and the real tarball check pass (89 entries / 79 lib modules).
 
 ### Fixed
 
-- **图谱四个控件图标改用 Obsidian 自带的 lucide 图形，不再是手绘近似版。** 18px 下四个
-  按钮原来互不成比例：齿轮是 12 齿折线多边形，且 `viewBox` 写成 `0 0 24 28`，实际只画
-  约 14.75×15px、位置偏下；魔杖路径的笔尖与左端压在 `viewBox` 边界上，描边被裁掉；复原
-  箭头的箭尾是 8 单位直角，lucide 原形是 5 单位（十字本来就与 lucide `x` 同形，随整组
-  重写、视觉不变）。现在 `lib/client.js` 的 `ICONS` 直接使用 Obsidian 桌面版图标表里的
-  `settings`/`x`/`wand-2`/`rotate-ccw` 四条 path/circle 数据，`icon()` 支持形状列表，
-  四个图标统一回到 24×24 网格；描边仍是面板既有的 1.7（与 DSH 自己的图标线宽一致，不改
-  成 Obsidian 的 2）。逐项问题、提取过程与代价见 `docs/obsidian-graph-source.md` 新增的
-  「2026-11-01 — 图谱控件图标改用 Obsidian 自带 lucide 图形」一节。
-- 证据：`node --test test/panel-client.test.js` 35/35 通过。新增一例从真实渲染的
-  `GraphView` 取四个 `graph-controls-button`，断言 viewBox 统一 24×24、齿轮为一个 path
-  加 `r=3` 圆、十字两条路径、魔杖八条路径、复原是弧线加 `M3 3v5h5` 箭头；该测试在改动前
-  失败（`settings draws on the 24px grid`），改动后通过。另用 headless Chrome 按面板
-  真实的 18px、Retina 2x、深色底渲染改动前后对照图 `/tmp/icon_compare.png`，4× 放大下
-  折角、裁切与箭头尺寸问题消失。
+- **The graph's four control icons switch to Obsidian's bundled lucide shapes, no longer hand-drawn
+  approximations.** At 18px the four buttons were previously mutually out of proportion: the gear was a 12-tooth
+  polyline polygon with the `viewBox` written as `0 0 24 28`, actually drawing only about 14.75×15px and sitting
+  low; the magic wand path's tip and left end sat on the `viewBox` boundary, clipping the stroke; the restore
+  arrow's tail was an 8-unit right angle where lucide's original is 5 units (the X was already the same shape as
+  lucide `x` and was rewritten with the whole group without visual change). Now `ICONS` in `lib/client.js` directly
+  uses the four path/circle entries `settings`/`x`/`wand-2`/`rotate-ccw` from the Obsidian desktop icon table,
+  `icon()` supports a list of shapes, and all four icons return to a 24×24 grid; the stroke is still the panel's
+  existing 1.7 (matching DSH's own icon stroke width, not changed to Obsidian's 2). For the item-by-item problems,
+  the extraction process and the cost, see the new section
+  "2026-11-01 — graph control icons use Obsidian's bundled lucide shapes" in `docs/obsidian-graph-source.md`.
+- Evidence: `node --test test/panel-client.test.js` 35/35 pass. One new case takes the four
+  `graph-controls-button` elements from a real rendered `GraphView` and asserts the uniform 24×24 viewBox, the gear
+  as one path plus an `r=3` circle, the X as two paths, the wand as eight paths, and restore as an arc plus an
+  `M3 3v5h5` arrow; the test fails before the change (`settings draws on the 24px grid`) and passes after. Also,
+  headless Chrome rendered a before/after comparison of the panel's real 18px, Retina 2x, dark background to
+  `/tmp/icon_compare.png`; at 4× magnification the bent corners, clipping and arrow-size problems are gone.
 
-- **概览「活动热度」的日历年居中，不再在宽侧边栏里靠左。** 日历是固定宽度的画布（371 天
-  = 54 列 × 12px 列距 − 2px 间隙 + 14px 星期槽 = 660px），放在占满面板宽度的横向滚动框
-  里；框比画布宽时块级元素默认从左边排，右侧留出一大片空白，看起来像图表被钉在一边
-  （2026-11-01 用户截图）。现在 `lib/client.js` 的 `.mem-heat-canvas` 用
-  `margin-inline:auto` 让 CSS 分配剩余空间：宽面板左右各分一半，窄面板自动外边距归零、
-  保持原有的贴右可滚动行为，不引入 JS 测量。列宽/画布宽的计算同时收进
-  `lib/memory-panel.js` 的 `heatCalendar()`（`heatmap()` 与悬停提示共用），悬停提示的
-  锚点加上居中偏移，否则提示会偏到悬停格左侧。
-  - 证据：`node --test test/panel-ui.test.js test/panel-client.test.js` 121/121 通过。
-    新增一例以 800px 面板、660px 日历挂载真实 `OverviewView`，断言画布 `width:660px`、
-    悬停首日 tooltip `left:89px`（70px 居中偏移 + 14px 星期槽 + 5px 半格）；该测试在改
-    动前先失败（`'71px' !== '89px'`，测试替身的滚动框不 clamp `scrollLeft`，修复方式见
-    `docs/validation/heatmap-centering-2026-11-01.md`）。另用真实样式表在 headless
-    Chrome 里量：1368px 面板下画布 offsetLeft 由 0 变 354px（左右自动边距各 354px）；
-    348px 窄面板下仍为 0，且 `scrollWidth 660 > clientWidth 348` 保持可横向滚动；
-    对照图 `/tmp/heat_center.png`。
+- **The calendar year in the Overview "Activity" heatmap is centered, no longer left-aligned in a wide sidebar.**
+  The calendar is a fixed-width canvas (371 days = 54 columns × 12px column pitch − 2px gap + 14px weekday gutter =
+  660px) placed in a horizontal scroll box spanning the panel width; when the box is wider than the canvas, a block
+  element defaults to starting from the left, leaving a large blank on the right and making the chart look pinned
+  to one side (user screenshot 2026-11-01). Now `.mem-heat-canvas` in `lib/client.js` uses `margin-inline:auto` to
+  let CSS distribute the remaining space: a wide panel gives half to each side, a narrow panel resets auto margins
+  to zero and keeps its previous right-aligned scrollable behavior, with no JS measurement. The column width
+  and canvas width calculation is also gathered into `heatCalendar()` in `lib/memory-panel.js` (shared by
+  `heatmap()` and the hover tooltip), and the tooltip anchor adds the centering offset; otherwise the tooltip
+  would be off to the left of the hovered cell.
+  - Evidence: `node --test test/panel-ui.test.js test/panel-client.test.js` 121/121 pass. One new case mounts a
+    real `OverviewView` with an 800px panel and a 660px calendar, asserting the canvas `width:660px` and the first
+    day's hover tooltip `left:89px` (70px centering offset + 14px weekday gutter + 5px half cell); the test fails
+    before the change (`'71px' !== '89px'`, the test double's scroll box does not clamp `scrollLeft`; the fix is
+    described in `docs/validation/heatmap-centering-2026-11-01.md`). Also measured with the real stylesheet in
+    headless Chrome: under a 1368px panel the canvas `offsetLeft` goes from 0 to 354px (354px auto margins on each
+    side); under a narrow 348px panel it is still 0, and `scrollWidth 660 > clientWidth 348` keeps horizontal
+    scrolling; comparison image `/tmp/heat_center.png`.
 
 ## 1.0.5 — 2026-10-31
 
 ### Fixed
 
-- **`test/pack.test.js` 的 npm 可用性探针在 Windows 上必然误判，导致真实归档契约用例被跳过。**
-  探针直接 `spawnSync('npm', ['--version'])`：Windows 上 npm 是 `npm.cmd`，无 shell 的
-  spawn 报 EINVAL，于是 npm 12.0.2 已装好的本机也被判成「npm 不可用」，
-  `the archive this checkout really produces satisfies the contract` 一直 skip ——
-  而同一份解析早在 1.0.1 就改成了「用本 Node 跑 `npm-cli.js`」（`scripts/verify-tarball.mjs`），
-  只是测试里另写了一份。现在探针复用已导出的 `npmCommand()`，并新增一条用例钉住
-  「探针走本 Node 的 npm JS 入口，不 spawn `.cmd`」。
-  - 证据：修复前整仓套件 1,475 tests / 1,440 pass / 0 fail / **35 skipped**（其中一条就是它）；
-    修复后 `test/pack.test.js` 在本机 Windows 上 **27/27 通过、0 skip**，真实归档用例
-    耗时 1.8 s 并打印 `verify-tarball: OK … 89 entries, 79 lib modules`。
+- **The npm-availability probe in `test/pack.test.js` always misjudges on Windows, causing the real archive
+  contract case to be skipped.** The probe runs `spawnSync('npm', ['--version'])` directly: on Windows npm is
+  `npm.cmd`, and spawning without a shell reports EINVAL, so a local machine with npm 12.0.2 installed is judged
+  "npm unavailable", and `the archive this checkout really produces satisfies the contract` stayed skipped — while
+  the same resolution had already changed in 1.0.1 to "run `npm-cli.js` with this Node"
+  (`scripts/verify-tarball.mjs`), only to be written a second time in the test. Now the probe reuses the exported
+  `npmCommand()`, and a new case pins "the probe uses this Node's npm JS entry point, not a spawned `.cmd`".
+  - Evidence: before the fix the whole-repo suite was 1,475 tests / 1,440 pass / 0 fail / **35 skipped** (one of
+    them this case); after it `test/pack.test.js` on the local Windows machine is **27/27 pass, 0 skip**, and the
+    real archive case takes 1.8 s and prints `verify-tarball: OK … 89 entries, 79 lib modules`.
 
 ### Changed
 
-- **Windows 兼容验证第 2 轮：全量门禁、面板布局与图谱性能在 Windows 上实测；除上面那条
-  测试探针外没有发现产品缺陷。** 本机 Windows 11（10.0.26220）+ Node v24.20.0 + npm 12.0.2
-  + 真实 Chrome 156.0.8078.74：
-  - `npm run check` 全绿：**1,476 tests / 1,442 pass / 0 fail / 34 skipped**；
-    `verify-pack` 与 `verify-tarball` 均 OK（89 entries / 79 lib modules）；
-    `scripts/build-graph-worker.mjs --check` 输出 `graph worker assets: current`。
-  - 面板三个视图（概览 / 检索 / 健康）× 中英 × 明暗 × 300–760 px 九个宽度 × DPR
-    1 / 1.25 / 1.5 / 2：**432 个真实 Chrome 状态、0 布局违规** —— 无页面横向滚动、无元素
-    越出视口；371 天热度图 53×7 格（10×10、列距 12）、月标签 0 重叠；KPI 宽屏单行
-    space-evenly、≤559 px 2×2；構成桑基铺满实测块宽（320 px 中文 292、760 px 732，
-    英文窄屏按设计横向滚动）；健康卡片 figure 网格空槽 0；DPR 变化时关键盒宽差 ≤0.5 px。
-    字体解析为 Segoe UI；唯一被截断的是 CSS 明写 ellipsis 的 `.mem-result-title`。
-  - README 里「Windows 上 >2,000 节点的性能未测」换成本机实测：**1,236 节点真实规模
-    中位 12.8 ms/tick（p95 16.2 ms）**，2,500 节点 28.8 ms、4,000 节点 50.7 ms、
-    6,000 节点 99.9 ms —— 与 0.4.4「为 1:1 复刻 Obsidian 付 quadtree 碰撞代价」的已知
-    取舍一致，不是本轮新缺陷；中英两半同步改写，`README.i18n.yaml` 的 blob hash 一并重记。
-  - 34 条 skip 全部是平台能力缺失或既有 opt-in（14 file symlink EPERM、10 expect/pty、
-    8 NTFS mode/ACL、1 `/dev/fd`、1 `MARKETPLACE_PROBE_LIVE`），没有一条为绿而跳。
-  - 证据：`docs/validation/windows-compat-2026-11-01.md`；测量产物在 `scratch/win-round/`
-    （已 gitignore，不入库）。
+- **Windows compatibility verification round 2: the full gate, panel layouts and graph performance measured on
+  Windows; no product defect found except the test probe above.** Local Windows 11 (10.0.26220) + Node v24.20.0 +
+  npm 12.0.2 + real Chrome 156.0.8078.74:
+  - `npm run check` all green: **1,476 tests / 1,442 pass / 0 fail / 34 skipped**; `verify-pack` and
+    `verify-tarball` both OK (89 entries / 79 lib modules); `scripts/build-graph-worker.mjs --check` prints
+    `graph worker assets: current`.
+  - The panel's three views (Overview / Search / Health) × Chinese/English × light/dark × nine widths 300–760 px ×
+    DPR 1 / 1.25 / 1.5 / 2: **432 real Chrome states, 0 layout violations** — no page horizontal scroll, no element
+    outside the viewport; 371-day heatmap 53×7 cells (10×10, column pitch 12), month labels 0 overlap; KPI
+    single-row space-evenly on wide screens, 2×2 at ≤559 px; the Composition Sankey fills the measured block width
+    (320 px Chinese 292, 760 px 732; English scrolls horizontally on narrow screens by design); health card figure
+    grid 0 empty slots; key box widths differ by ≤0.5 px under DPR changes. Font resolves to Segoe UI; the only
+    clipped element is `.mem-result-title`, whose CSS explicitly specifies ellipsis.
+  - The README's "performance above 2,000 nodes on Windows is not measured" is replaced by local measurement:
+    **1,236 nodes at real scale, median 12.8 ms/tick (p95 16.2 ms)**, 2,500 nodes 28.8 ms, 4,000 nodes 50.7 ms,
+    6,000 nodes 99.9 ms — consistent with the known tradeoff from 0.4.4 ("paying the quadtree collision cost to
+    replicate Obsidian 1:1"), not a new defect in this round; both README halves are updated in sync, and the
+    `README.i18n.yaml` blob hashes are re-recorded.
+  - All 34 skips are missing platform capabilities or existing opt-ins (14 file symlink EPERM, 10 expect/pty,
+    8 NTFS mode/ACL, 1 `/dev/fd`, 1 `MARKETPLACE_PROBE_LIVE`); none is skipped to make the suite green.
+  - Evidence: `docs/validation/windows-compat-2026-11-01.md`; measurement artifacts are under `scratch/win-round/`
+    (gitignored, not committed).
 
 ## 1.0.4 — 2026-10-31
 
 ### Changed
 
-- **语言切换按钮改用翻译图标，不再印 `EN`/`ZH`。** 两字母徽标读起来像「当前是什么
-  语言」的状态标签，而不是「点它会切到哪一个」的动作；现在画的是常见翻译标记（文/A 组合，
-  Material translate 的实心路径，16px），`title` 与 `aria-label` 仍然写明目标语言
-  （英文界面 *Switch to Chinese*、中文界面「切换到英文」），按钮仍是 28×28 的方形热区，
-  与刷新按钮同高对齐。外壳与三个视图的语言行为本身不受影响。
+- **The language-toggle button switches to a translation icon, no longer printing `EN`/`ZH`.** The two-letter badge
+  read like a status label for "what language this is" rather than an action for "what clicking switches to"; it
+  now draws the common translation mark (a 文/A combination, the solid path from Material translate, 16px), while
+  `title` and `aria-label` still state the target language (English interface *Switch to Chinese*, Chinese
+  interface *切换到英文*), and the button is still a 28×28 square hit area, aligned in height with the refresh
+  button. The language behavior of the shell and the three views itself is unaffected.
 
 ### Fixed
 
-- **关键数字条的四格按内容宽度分配空白，不再等宽四等分。** 等宽时每格内容各自居中，
-  但读数宽窄差很大：第一条带着 120px 的折线，最后一条 "0 个" 只有 29px。实测 593px
-  面板下整条墨迹左边空 25px、右边空 69px，看起来既没居中、左右空隙也不一致。改为
-  `display:flex; justify-content:space-evenly`：每格宽度由自身内容决定，剩余空白在格间
-  与两端平均分配；代价是宽布局里去掉了 1px 竖分隔线（格宽不等时它们会落在不均匀的
-  位置），改由空白分组。559px 及以下仍折成 2×2 等宽网格并恢复分隔线。证据：headless
-  Chrome 用真实样式实测 593px 中文左右各 46.67px、英文 35.86/35.88px；560/570/600/
-  640px 四个宽度的格间距与两端空隙逐项相等（误差 <0.03px），
-  `scrollWidth-clientWidth` 全为 0。
-- **健康页三张数字卡片的内容居中，短行不再露出灰色空格。** 固定三列网格在项数不是
-  3 的倍数时，空出的格子会露出网格容器的边框底色：热层数字（2 项）右侧 1 个灰块、
-  今日摘要（4 项）第二行 2 个灰块。现在 `figures()` 把项数写进 `data-columns`
-  （≤4 项时一项一列铺满，6 项仍是 2 行 3 列），单元格内容从左上对齐改为居中。证据：
-  headless Chrome 实测三张卡片 holes 均为 0（索引 3 列×2 行、热层 2 列×1 行、摘要
-  4 列×1 行），每格文字左右墨迹差 <0.03px；559px 及以下摘要的 4 列回退为 2×2。
-- 证据：`DSH_HOME=$(mktemp -d) node --test test/panel-client.test.js test/panel-ui.test.js`
-  118/118 通过（断言更新：KPI 条含 flex/space-evenly、折线显式 120px 与
-  `max-width:100%`、三张卡片的 `data-columns` 为 3/2/4、figure 单元格居中、折叠规则
-  改为第 2/4 格的左边线与第 3/4 格的上边线并含 4 列→2 列回退；原有中文断言未改）。
+- **The four cells of the key-numbers strip distribute blank space by content width, no longer equal quarters.**
+  With equal widths each cell centered its own content, but the readings differed widely in width: the first
+  carries a 120px sparkline, while the last, "0 个", is only 29px. Measured, the whole strip's ink had 25px of blank
+  on the left and 69px on the right under a 593px panel, looking neither centered nor evenly gapped. It is changed
+  to `display:flex; justify-content:space-evenly`: each cell's width is determined by its own content, and the
+  remaining space is distributed evenly between cells and at both ends; the cost is losing the 1px vertical
+  dividers in the wide layout (with unequal widths they would land at uneven positions), with spacing grouping
+  instead. At 559px and below it still folds into a 2×2 equal-width grid and restores the dividers. Evidence:
+  headless Chrome with the real stylesheet measures 46.67px on each side for Chinese at 593px and 35.86/35.88px for
+  English; at the four widths 560/570/600/640px the cell gaps and both end gaps are equal item by item (error
+  <0.03px), and `scrollWidth-clientWidth` is 0 throughout.
+- **The content of the Health page's three numeric cards is centered, and short rows no longer show gray empty
+  cells.** In a fixed three-column grid, when the item count is not a multiple of 3, the empty cells reveal the
+  grid container's border background: the hot-layer numbers (2 items) leave 1 gray block on the right, and today's
+  digest (4 items) leaves 2 gray blocks on the second row. Now `figures()` writes the item count into
+  `data-columns` (≤4 items get one column per item to fill the row; 6 items stay 2 rows of 3), and cell content
+  changes from top-left aligned to centered. Evidence: headless Chrome measures holes 0 on all three cards (Index
+  3 columns × 2 rows, hot layer 2 columns × 1 row, digest 4 columns × 1 row), and each cell's text ink differs left
+  to right by <0.03px; at 559px and below the digest's 4 columns fall back to 2×2.
+- Evidence: `DSH_HOME=$(mktemp -d) node --test test/panel-client.test.js test/panel-ui.test.js` 118/118 pass
+  (assertions updated: the KPI strip includes flex/space-evenly, the sparkline explicitly 120px and
+  `max-width:100%`, the three cards' `data-columns` are 3/2/4, figure cells centered, the collapse rules changed to
+  the left border on cells 2/4 and the top border on cells 3/4 and now include the 4-column→2-column fallback; the
+  existing Chinese assertions are unchanged).
 
 ## 1.0.3 — 2026-10-31
 
 ### Added
 
-- **面板内可以切换界面语言，真实浏览器默认英文。** 标签条右上角新增语言按钮：英文界面
-  显示 `ZH`（提示 *Switch to Chinese*），中文界面显示 `EN`（提示「切换到英文」）。
-  点击后外壳与三个视图立即换语言，选择写入 `localStorage` 的
-  `dsh-obsidian-mem:locale`，下次打开沿用。语言仍是中英两种：没有 `localStorage` 的
-  环境（`node --test`、旧宿主）保持原来的 `navigator` 探测与中文兜底，所以既有中文断言
-  不需要改写。侧栏标签页的标题与描述在插件注册时确定，切换语言后需刷新页面才更新；面板
-  内部立即生效。
-- **英文界面的排版与漏翻补齐：**
-  - Activity 热图的星期栏在英文下留 32px（`Mon/Wed/Fri` 不再压住第一列色块），中文
-    仍是 14px；画布宽度、月份行偏移、网格列宽与 tooltip 锚点用同一个宽度。
-  - Composition 桑基按本次实际打印的英文标签测宽（`Convention`、`Superseded` 等），
-    图表放进 `.mem-sankey-scroll`：窄面板下横向滚动看完整文字，而不是把标签截成
-    `Con…`。中文列宽保持原来的 34/38/36/40，几何与既有断言逐字不变。
-  - 健康页热层分区的三个标准区名翻成英文（强约束 → Strong constraints、进行中 →
-    In progress、已完成 → Completed），与 `lib/panel-copy.js` 的对话框用词一致；
-    用户自定义区名是数据，原样保留。
+- **The interface language can be switched inside the panel, with real browsers defaulting to English.** A language
+  button is added at the top right of the tab bar: the English interface shows `ZH` (tooltip *Switch to Chinese*),
+  and the Chinese interface shows `EN` (tooltip *切换到英文*). Clicking switches the shell and the three views
+  immediately, and the choice is written to `dsh-obsidian-mem:locale` in `localStorage` and reused next time. There
+  are still two languages, Chinese and English: environments without `localStorage` (`node --test`, older hosts)
+  keep the original `navigator` detection and Chinese fallback, so existing Chinese assertions need no rewrite. The
+  sidebar tab's title and description are fixed when the plugin registers and update only after a page refresh; the
+  panel interior takes effect immediately.
+- **English interface typography and missing translations completed:**
+  - The Activity heatmap's weekday gutter reserves 32px in English (`Mon/Wed/Fri` no longer covers the first column
+    of cells) and stays 14px in Chinese; canvas width, month-row offset, grid column width and tooltip anchor use
+    the same width.
+  - The Composition Sankey measures width from the English labels actually printed this time (`Convention`,
+    `Superseded`, etc.) and is placed in `.mem-sankey-scroll`: on narrow panels you scroll horizontally for the full
+    text instead of truncating labels to `Con…`. Chinese column widths keep the original 34/38/36/40, and geometry
+    and existing assertions are unchanged character for character.
+  - The Health page hot-layer section's three standard zone names are translated into English (`强约束` → Strong
+    constraints, `进行中` → In progress, `已完成` → Completed), consistent with the dialog wording in
+    `lib/panel-copy.js`; user-defined zone names are data and are preserved as-is.
 
 ### Fixed
 
-- **搜索框在上下空隙中垂直居中。** `.mem-searchbar` 的 padding 由 14/10 改为 16/8：
-  加上视图区的 8px 上内边距后，搜索框上方 16px、下方 16px，不再偏上。
-- **健康页不再重复标题。** 外壳的健康标签页把 `onMeta` 传给视图，页面不再在搜索框下面
-  再印一个「健康 / Health」标题；独立渲染（无 `onMeta`）仍保留标题，概览页的既有门控
-  行为不变。
-- **热图月份行滑到星期栏下方时不再露出半截。** 星期栏的遮罩过去只和网格同高，
-  横向滚动后月份标签会从 `Mon/Wed/Fri` 上方探出半个字。现在给 `.mem-heat-weekdays`
-  加一个向上 14px 的同色伪元素（`::before`，与月份行同高），遮罩正好盖住整条月份行，
-  中文标签只在星期栏右侧出现。中文 14px 与英文 32px 的星期栏通用，布局与网格尺寸未变。
+- **The search box is vertically centered in its top and bottom gaps.** `.mem-searchbar` padding changes from 14/10
+  to 16/8: with the view area's 8px top padding, the search box has 16px above and 16px below, no longer sitting
+  high.
+- **The Health page no longer repeats its title.** The shell's Health tab passes `onMeta` to the view, so the page
+  no longer prints another "健康 / Health" heading under the search box; standalone rendering (without `onMeta`)
+  still keeps the heading, and the Overview page's existing gating behavior is unchanged.
+- **The heatmap month row no longer peeks out half-cut when scrolled under the weekday gutter.** The weekday
+  gutter's mask used to be only as tall as the grid, so after horizontal scrolling month labels would poke half a
+  character above `Mon/Wed/Fri`. Now `.mem-heat-weekdays` gets a 14px upward same-color pseudo-element
+  (`::before`, the same height as the month row), so the mask covers exactly the whole month row, and Chinese labels
+  appear only to the right of the weekday gutter. The Chinese 14px and English 32px weekday gutters share this, and
+  the layout and grid size are unchanged.
 
-- 证据：`DSH_HOME=$(mktemp -d) node --test test/panel-ui.test.js` 85/85 通过（新增 4
-  条：英文热图 gutter、英文桑基测宽与滚动、组合健康页的中英标题门控）；同法
-  `test/panel-client.test.js` 32/32 通过（新增 5 条：默认英文、点击切换并持久化、
-  存储优先、renderer 随语言重建、居中与滚动条 CSS）；`test/architecture.test.js`
-  8/8 通过（两个越界文件的预算按实测行数 +30 向上取整后抬到 4300/1700，理由写在
-  预算注释里）。中文行为与 1.0.2 逐字节一致，`test/panel-ui.test.js` 原有 81 条与
-  `test/panel-client.test.js` 原有 27 条断言零改动通过（唯一调整是「只有热图横滚」的
-  断言改为同时承认桑基的滚动容器）。
+- Evidence: `DSH_HOME=$(mktemp -d) node --test test/panel-ui.test.js` 85/85 pass (4 new cases: English heatmap
+  gutter, English Sankey width measurement and scrolling, combined Health page's Chinese/English title gating); the
+  same way `test/panel-client.test.js` 32/32 pass (5 new cases: English by default, click to switch and persist,
+  storage takes priority, renderer rebuilt with the language, centering and scrollbar CSS);
+  `test/architecture.test.js` 8/8 pass (the two over-budget files' budgets are raised to 4300/1700 after measured
+  lines +30 rounded up, with the rationale in the budget comments). Chinese behavior is byte-for-byte identical to
+  1.0.2, and the original 81 assertions in `test/panel-ui.test.js` and 27 in `test/panel-client.test.js` pass with
+  zero changes (the only adjustment is that the "only the heatmap scrolls horizontally" assertion now also
+  acknowledges the Sankey's scroll container).
 
 ## 1.0.2 — 2026-10-31
 
 ### Added
 
-- **英文界面：面板、图谱外壳与健康操作的对话框都能按系统语言显示英文，默认仍是中文。**
-  只新增一份英文文案，没有引入新的运行时或开发依赖；中文文案与改动前逐字节一致，
-  所以既有的中文断言不需要改写。语言解析集中在新文件 `lib/locale.js`：
-  - **解析顺序**：请求体 `locale` → 请求头 `Accept-Language` →（浏览器内）
-    `navigator.languages` / `navigator.language` → 兜底 `zh`。显式 `zh` 赢过英文
-    请求头；`fr-FR` 这类既非中英的明确偏好显示英文（界面只有两种语言，英文是唯一
-    能跨语种的兜底）；`*` 不算偏好——Node 的 `fetch` 默认就发
-    `accept-language: *`，把它当成英文会让不带偏好的请求凭空变英文。
-  - **面板**（`lib/memory-panel.js`）：概览 KPI、热图/流量条/树图/桑基、健康、最近
-    变化、检索结果、操作单与确认/预览全部按 locale 取词；`createMemoryViews({ React,
-    locale })` 可显式传入，未传时在浏览器里按 `navigator` 探测；每个 `POST` body
-    都带 `locale`，面板自己决定语言，不让路由被宿主浏览器的请求头改掉。
-  - **外壳与图谱**（`lib/client.js`、`lib/graph-renderer.js`）：标签页、搜索框、错误
-    与空状态、通知、图谱设置/筛选/滑块、画布 `aria-label` 与 worker 失败文案中英
-    双语。这两个资产由路由按文件原样送出，运行时不能 `import`，所以语言规则在各自
-    文件里内联一份；无 `window` 的环境（`node --test`）固定回中文，既有中文断言
-    不变。
-  - **服务端对话框**（新文件 `lib/panel-copy.js`，`lib/panel-actions.js` 与
-    `lib/panel-route.js` 接入）：重试失败任务、整理热层、发布项目摘要的标题、按钮、
-    字段、效果与警告按请求 locale 取英文；中文副本与改动前逐字节同一份。
-  - 证据：`DSH_HOME=$(mktemp -d) node --test` 定向套件全绿——`test/locale.test.js`、
-    `test/panel-route.test.js`、`test/panel-actions.test.js`、
-    `test/panel-client.test.js`、`test/graph-renderer.test.js`、
-    `test/panel-ui.test.js`；真实路由 seam 上，body 的 `locale` 胜过英文请求头、
-    只有 `Accept-Language: en-US` 得英文、两者都没有得中文、只有 `*` 得中文。
-    整仓 `npm run check` 全绿：1467 条测试 1466 pass / 0 fail / 1 skipped，verify-pack 与
-    verify-tarball 均 OK（归档 89 entries、79 lib modules，与 AGENTS.md 记录一致）。独立
-    验证（`scratch/i18n-verify.md`）另跑了真实路由与真实视图探针：route 导出与 HEAD 全等、
-    默认中文渲染文本逐串等于 HEAD、en 三视图与预览/确认单无汉字；唯一发现的空
-    "最近变化" 中文硬编码已修复并补了回归测试。
-  - **未验证**：真实桌面侧栏在系统语言为英文时的自动探测没有在真实 Electron 窗口里
-    点过（浏览器探测只有 DOM 级测试）；README 中英两半和 `README.i18n.yaml` 未改，
-    因为用户明确说 README 已有双语、不必处理。
+- **English interface: the panel, the graph shell and the Health action dialogs can show English according to the
+  system language, still defaulting to Chinese.** Only one set of English copy is added, with no new runtime or
+  development dependency; the Chinese copy is byte-for-byte identical to before, so existing Chinese assertions
+  need no rewrite. Language resolution is centralized in the new file `lib/locale.js`:
+  - **Resolution order**: request body `locale` → request header `Accept-Language` → (in the browser)
+    `navigator.languages` / `navigator.language` → fallback `zh`. An explicit `zh` wins over an English request
+    header; a clear preference for neither Chinese nor English such as `fr-FR` shows English (the interface has
+    only two languages, and English is the only cross-language fallback); `*` does not count as a preference —
+    Node's `fetch` sends `accept-language: *` by default, and treating it as English would make requests without a
+    preference turn English out of nowhere.
+  - **Panel** (`lib/memory-panel.js`): Overview KPIs, heatmap/flow strip/treemap/Sankey, Health, recent changes,
+    search results, action sheets and confirmation/preview all take their words by locale;
+    `createMemoryViews({ React, locale })` can be passed explicitly, and when omitted it detects via `navigator` in
+    the browser; every `POST` body carries `locale`, so the panel decides its own language and does not let the
+    host browser's request header change the route.
+  - **Shell and graph** (`lib/client.js`, `lib/graph-renderer.js`): tabs, search box, errors and empty states,
+    notifications, graph settings/filters/sliders, the canvas `aria-label` and worker failure copy are bilingual.
+    These two assets are served verbatim by the route and cannot be `import`ed at runtime, so each file inlines its
+    own language rules; environments without `window` (`node --test`) stay fixed to Chinese, so existing Chinese
+    assertions are unchanged.
+  - **Server-side dialogs** (new file `lib/panel-copy.js`, wired into `lib/panel-actions.js` and
+    `lib/panel-route.js`): titles, buttons, fields, effects and warnings for retrying a failed task, curating the
+    hot layer and publishing a project summary take English by request locale; the Chinese copy is byte-for-byte
+    identical to the previous copy.
+  - Evidence: targeted suites `DSH_HOME=$(mktemp -d) node --test` all green — `test/locale.test.js`,
+    `test/panel-route.test.js`, `test/panel-actions.test.js`, `test/panel-client.test.js`,
+    `test/graph-renderer.test.js`, `test/panel-ui.test.js`; on the real route seam, the body's `locale` beats an
+    English request header, only `Accept-Language: en-US` gets English, neither gets Chinese, and only `*` gets
+    Chinese. The whole-repo `npm run check` is all green: 1467 tests, 1466 pass / 0 fail / 1 skipped,
+    `verify-pack` and `verify-tarball` both OK (archive 89 entries, 79 lib modules, consistent with the AGENTS.md
+    record). An independent verification (`scratch/i18n-verify.md`) also ran real route and real view probes: route
+    exports are fully equal to HEAD, default Chinese rendered text is string-for-string equal to HEAD, and the en
+    three views plus the preview/confirmation forms contain no Han characters; the only empty hardcoded Chinese
+    "最近变化" found was fixed and covered by a regression test.
+  - **Not verified**: automatic detection of the real desktop sidebar when the system language is English has not
+    been clicked in a real Electron window (browser detection only has DOM-level tests); the Chinese and English
+    halves of the README and `README.i18n.yaml` are unchanged, because the user explicitly said the README is
+    already bilingual and does not need to be handled.
 
 ## 1.0.1 — 2026-10-31
 
 ### Fixed
 
-- **CI 的浮动 `node` 平台不再被 npm 12 的 `npm pack --json` 输出形状打红。** 该平台实际装的是 Node `27.0.0-alpha.0.0.0` + npm `12.1.0`；npm 12 把这个输出从数组 `[{…}]` 改成按包名索引的对象 `{"dsh-obsidian-mem": {…}}`，而 `scripts/verify-tarball.mjs` 原有的 `const [packed] = JSON.parse(run.stdout)` 对对象解构会抛 `object is not iterable`，于是 `the archive this checkout really produces satisfies the contract` 断言 `2 !== 0`、job 退出 1（run 41176291759）。这不是 1.0.0 引入的：0.4.4 的推送在同一平台上已因同一原因红（run 41093967549）。现在 `parsePackReport(stdout)` 同时接受数组与按包名索引的对象两种信封，并且只接受**恰好一个**归档记录：0 个或多个都抛出带数量的错误，不再静默挑一个；真实打包与归档检查路径不变。
-  - 证据：在隔离目录安装 npm `12.1.0`、用假 `node` 布局实测本仓库 `npm pack --json` 返回 `isArray false`、`keys ["dsh-obsidian-mem"]`、`files 87`；同一布局下 `scripts/verify-tarball.mjs` 输出 `87 entries, 77 lib modules, every required asset present`，`node --test --test-name-pattern='archive this checkout' test/pack.test.js` 通过；npm 11（本机默认）的同一命令与完整 `npm run check` 也通过。`test/pack.test.js` 新增两条纯函数测试：两种信封得到同一记录；0 个、2 个、缺 `filename` 的记录全部被拒绝。
+- **The CI's floating `node` platform no longer goes red over npm 12's `npm pack --json` output shape.** That
+  platform actually has Node `27.0.0-alpha.0.0.0` + npm `12.1.0`; npm 12 changed this output from an array `[{…}]`
+  to an object indexed by package name `{"dsh-obsidian-mem": {…}}`, and the original
+  `const [packed] = JSON.parse(run.stdout)` in `scripts/verify-tarball.mjs` throws `object is not iterable` when
+  destructuring an object, so `the archive this checkout really produces satisfies the contract` asserted
+  `2 !== 0` and the job exited 1 (run 41176291759). This was not introduced by 1.0.0: the 0.4.4 push was already
+  red on the same platform for the same reason (run 41093967549). Now `parsePackReport(stdout)` accepts both an
+  array and a package-name-indexed object envelope, and accepts **exactly one** archive record: 0 or more than one
+  throws an error carrying the count rather than silently picking one; the real packing and archive check paths
+  are unchanged.
+  - Evidence: with npm `12.1.0` installed in an isolated directory and a fake `node` layout, this repository's
+    `npm pack --json` returns `isArray false`, `keys ["dsh-obsidian-mem"]`, `files 87`; under the same layout
+    `scripts/verify-tarball.mjs` prints `87 entries, 77 lib modules, every required asset present`, and
+    `node --test --test-name-pattern='archive this checkout' test/pack.test.js` passes; the same command and the
+    full `npm run check` with npm 11 (the local default) also pass. `test/pack.test.js` adds two pure-function
+    tests: both envelopes yield the same record; 0, 2, or a record missing `filename` are all rejected.
 
 ### Changed
 
-- **README 的 DSH 支持范围改为实际支持的范围。** 需求表此前只列 `0.1.5-rc.2` 与 `0.1.7-rc.2` 两个"已验证"版本，读起来像其余版本未获支持；现在写明下限 `>= 0.1.5-rc.2`、当前版本 `0.2.1-rc.5`，以及两者之间的每个版本都受支持（每个中间版本都对照插件实际使用的行内 `config:` 与 Cordis 接缝核查过，没有发现不兼容）。面板段落的环境同步为当前实测组合：DSH `0.2.1-rc.5` + `dsh-better-sidebar` `0.28.1`。中英两半同改，`README.i18n.yaml` 的 blob hash 一并重记。
+- **The README's DSH support range is changed to the range actually supported.** The requirements table previously
+  listed only the two "verified" versions `0.1.5-rc.2` and `0.1.7-rc.2`, reading as though other versions were
+  unsupported; it now states the lower bound `>= 0.1.5-rc.2`, the current version `0.2.1-rc.5`, and that every
+  version between them is supported (each intermediate version was checked against the inline `config:` and Cordis
+  seams the plugin actually uses, with no incompatibility found). The panel paragraph's environment is synchronized
+  to the currently measured combination: DSH `0.2.1-rc.5` + `dsh-better-sidebar` `0.28.1`. Both halves are changed
+  together, and the `README.i18n.yaml` blob hashes are re-recorded.
 
 ## 1.0.0 — 2026-10-31
 
-**第一个稳定版本。** 从 1.0.0 起，六个 `mem_*` 工具的名字与参数、vault 协议（指针文件、
-笔记 frontmatter 与随包技能）以及配置键按 SemVer 承诺向后兼容——其中任何一项的破坏性
-变更需要主版本号；行为修正与面板/图谱改进仍落在次版本与补丁版本。"稳定"承诺的是这些
-接口，不是宣称所有边界都已穷尽，本节末尾的未验证清单照旧保留。
+**The first stable release.** From 1.0.0 on, the names and parameters of the six `mem_*`
+tools, the vault protocol (pointer file, note frontmatter and the bundled skill) and the
+configuration keys are backward compatible under the SemVer promise — a breaking change to
+any of them requires a major version; behavior fixes and panel/graph improvements still
+land in minor and patch versions. "Stable" promises these interfaces, not that every corner
+has been exhausted; the untested list at the end of this section is kept as before.
 
 ### Added
 
-- **记忆面板能实时反映记忆变化，不再需要退出 DSH 重开。** 之前面板每 30 秒轮询一次，
-  但项目索引只会在**同一进程**写入之后重扫（`lib/services.js` 的
-  `refreshOpenIndexes`）；另一个进程写下的记忆（另一个 DSH profile、Codex 适配器、
-  Obsidian 本身）永远不会出现在已经打开的面板里，看起来就像"要重启才更新"。现在：
-  - 服务端（`lib/panel-route.js`）：概览与健康在回答前先让项目索引做一次
-    mtime/size 增量重扫，同一索引句柄最多每 `PANEL_REFRESH_INTERVAL_MS` = 5000 ms
-    一次（模块级 `WeakMap` 记时间戳）；索引自己在扫描时跳过；时间戳在 await 之前
-    落章，所以重叠的两次轮询只会触发一次扫描；重扫失败被吞掉，读仍用上一次扫描回答。
-    检索与未绑定读不重扫（读动作词汇不变）。
-  - 客户端（`lib/memory-panel.js`）：轮询间隔 30 s → **15 s**，窗口重新获得焦点时
-    也读一次；背景轮询**静默**（不再每 15 秒闪一次"正在刷新…"的 `aria-live` 区域），
-    只有用户点刷新（masthead / refreshKey）时才播报一次。
-  - 证据：真实宿主路由探针（`registerPanelRoute` over loopback + 生产
-    `openIndex` 读 vault 副本）182 天回答与实时 payload 逐字段一致（仅
-    `health.lastScan` 变化），说明读取路径本身能拿到最新索引；5 条路由测试覆盖节流
-    窗口/扫描中跳过/先落章后 await/失败不失败读/检索与未绑定不重扫。
-  - **未验证**：真实桌面 Electron 侧栏里"别的进程写入 → 面板 15 s 内变化"的端到端
-    点击/观察没有在浏览器里跑过（见本节末 Untested）。
+- **The memory panel reflects memory changes in real time without quitting and reopening
+  DSH.** Previously the panel polled every 30 seconds, but a project index rescanned only
+  after a write in the **same process** (`refreshOpenIndexes` in `lib/services.js`); memory
+  written by another process (another DSH profile, the Codex adapter, Obsidian itself)
+  never appeared in an already-open panel, which looked like "you have to restart to
+  update". Now:
+  - Server (`lib/panel-route.js`): before answering, overview and health have the project
+    index do one incremental mtime/size rescan, at most once per
+    `PANEL_REFRESH_INTERVAL_MS` = 5000 ms per index handle (a module-level `WeakMap` records
+    the timestamp); the index itself is skipped while it is scanning; the timestamp is
+    stamped before the await, so two overlapping polls trigger only one scan; a failed
+    rescan is swallowed and the read still answers from the previous scan. Search and
+    unbound reads do not rescan (the read-action vocabulary is unchanged).
+  - Client (`lib/memory-panel.js`): the polling interval goes 30 s → **15 s**, and a window
+    regaining focus also reads once; background polling is **silent** (no more flashing a
+    "Refreshing…" `aria-live` region every 15 seconds), and only a user click on refresh
+    (masthead / refreshKey) announces once.
+  - Evidence: a real host-route probe (`registerPanelRoute` over loopback + production
+    `openIndex` reading a vault copy) produced a 182-day answer that matched the live
+    payload field for field (only `health.lastScan` changed), showing that the read path
+    itself can reach the latest index; 5 route tests cover the throttle window / skip while
+    scanning / stamp before await / failure does not fail the read / search and unbound
+    reads do not rescan.
+  - **Untested**: the end-to-end click/observation in the real desktop Electron sidebar of
+    "another process writes → the panel updates within 15 s" has not been run in the
+    browser (see Untested at the end of this section).
 
-- **活动热度图改成 GitHub contribution graph 的形式。** 用户要求"像 GitHub 上那种"，
-  同时保留本面板的蓝色配色（不抄 GitHub 的绿色）。现在：
-  - **固定尺寸日历**：每格 **10×10 px、2 px 间隙（12 px 列距）**，不再随面板宽度拉伸
-    （0.4.4 的 21–25 px 变宽格子是上一轮的形状）；371 天 = **53 个整周列**，
-    视图一次请求 `days: 371`，resize 不再重取。
-  - **横向滚动只发生在图内**：面板比日历年窄时只有 `.mem-heat-scroll` 滚动
-    （细 token 滚动条），页面本身任何宽度都不出现横向滚动；首次挂载把滚动位置钉到
-    最右（当前周），后续刷新不会把读者滚回去。
-  - **月份与星期标签**：月份行按 GitHub 的间距规则标注（首列，其后每次月份变化且
-    距上一个**已标注**列 ≥3 列才再标；实测 13 个标签、0 重叠）；左侧 **一/三/五**
-    星期槽位 sticky 在滚动区左边缘。
-  - **悬停 tooltip**：格子悬停显示 `YYYY-MM-DD · n 条`（0 显示"无记录"），
-    在 `.mem-heat` 内按**测得的自身宽度**做边缘夹取（第一版只夹中心点，实测在
-    320px 面板左右各溢出 43.5/44.1 px；现在左右边距 6.45/5.87 px），滚动与
-    mouseleave 时隐藏；同时去掉原生 `title`，保证只有这一个 tooltip。格子仍带
-    `aria-label`，网格仍是单个 `role="img"`（10 px 格子低于 24 px 焦点下限，
-    不做键盘网格）。
-  - 配色仍是 business-primary 的 28/50/72/92% 蓝色阶，空值为 label-secondary 16%。
-  - 证据：184 项自动化检查 **184 PASS / 0 FAIL**（320/375/480/590/659/660/720
-    七个宽度）：格子恒 10×10、列距 12、7 行 82 px；滚动盒 client/scroll
-    292/648 … 692/692；初始 `scrollLeft == maxScrollLeft`；两种滚动状态下
-    `documentElement.scrollWidth == innerWidth`；标签无重叠。真实 payload 的
-    371 天 activity 系列 6,400 B。
+- **The activity heat map becomes a GitHub contribution graph.** The user asked for "like
+  the one on GitHub" while keeping this panel's blue palette (not copying GitHub's green).
+  Now:
+  - **Fixed-size calendar**: each cell is **10×10 px with a 2 px gap (12 px column pitch)**
+    and no longer stretches with panel width (the widening 21–25 px cells of 0.4.4 were the
+    previous round's shape); 371 days = **53 whole-week columns**, the view requests
+    `days: 371` once, and a resize no longer refetches.
+  - **Horizontal scrolling happens only inside the chart**: when the panel is narrower than
+    the calendar year, only `.mem-heat-scroll` scrolls (a thin token scrollbar), and the
+    page itself never scrolls horizontally at any width; the first mount pins the scroll
+    position to the far right (the current week), and later refreshes do not scroll the
+    reader back.
+  - **Month and weekday labels**: the month row follows GitHub's spacing rule (the first
+    column, then a new label only when the month changes and it is ≥3 columns from the
+    previous **labelled** column; measured: 13 labels, 0 overlaps); the left **Mon/Wed/Fri**
+    weekday slots are sticky at the scroll area's left edge.
+  - **Hover tooltip**: hovering a cell shows `YYYY-MM-DD · n 条` (0 shows "no records"),
+    clamped at the edges inside `.mem-heat` by its **measured own width** (the first
+    version clamped only the center point; measured, it overflowed by 43.5/44.1 px on the
+    left/right of a 320px panel; the left/right margins are now 6.45/5.87 px), hidden on
+    scroll and mouseleave; the native `title` was removed at the same time so this is the
+    only tooltip. Cells still carry `aria-label`, and the grid is still a single
+    `role="img"` (a 10 px cell is below the 24 px focus floor, so there is no keyboard
+    grid).
+  - The palette is still business-primary's 28/50/72/92% blue steps, with empty values at
+    label-secondary 16%.
+  - Evidence: 184 automated checks **184 PASS / 0 FAIL** at seven widths
+    320/375/480/590/659/660/720: cells always 10×10, column pitch 12, 7 rows 82 px; scroll
+    box client/scroll 292/648 … 692/692; initially `scrollLeft == maxScrollLeft`; in both
+    scroll states `documentElement.scrollWidth == innerWidth`; labels do not overlap. The
+    real payload's 371-day activity series is 6,400 B.
 
-- **最近变化改成 GitHub contribution-activity 的竖线时间线。** 原来是 8 行扁平列表；
-  现在是 `ol.mem-timeline > li.mem-timeline-group`：每组一个带 note 图标的 12 px
-  节点、连续 1 px 竖线、组内每行一个 6 px 圆点 + 标题 + `类型 · 状态`。按记忆的
-  `updated` 日分组（今天 / 昨天 / YYYY-MM-DD，**从字符串自己的日期部分**读，避免
-  `Date.parse('YYYY-MM-DD')` 的 UTC 偏移把行标到前一天；无日期行进最后的"未知"组），
-  日期组按新到旧排序。真实 payload 是 1 组「今天/8 条」；6 天 fixture 验证了
-  「今天 2 / 昨天 1 / 2026-10-29 2 / 2026-10-21 1 / 2026-09-30 1 / 未知 1」
-  六组的竖线连续性（节点中心 x=20、相邻组盒间距 0、每组 `::before` 高度等于组盒高度）。
+- **Recent changes becomes a GitHub contribution-activity vertical-line timeline.** It used
+  to be a flat list of 8 rows; it is now `ol.mem-timeline > li.mem-timeline-group`: each
+  group has a 12 px node with a note icon, a continuous 1 px vertical line, and each row
+  in the group a 6 px dot + title + `类型 · 状态`. Grouped by the memory's `updated` day
+  (Today / Yesterday / YYYY-MM-DD, **read from the date part of the string itself** to
+  avoid the UTC offset of `Date.parse('YYYY-MM-DD')` marking rows as the previous day; rows
+  with no date go into the final "Unknown" group), with date groups sorted newest to
+  oldest. The real payload is 1 group "Today / 8 rows"; a 6-day fixture verified the line
+  continuity of the six groups "Today 2 / Yesterday 1 / 2026-10-29 2 / 2026-10-21 1 /
+  2026-09-30 1 / Unknown 1" (node centers at x=20, adjacent group boxes 0 apart, each
+  group's `::before` height equal to the group box height).
 
 ### Changed
 
-- **概览的活动窗口扩展为整年，线上限从 16 KiB 提到 20 KiB。** 路线
-  `ACTIVITY_DAYS_MAX` 182 → **371**（84..371 钳制，缺省/非法仍回落 84），
-  `lib/index-stats.js` 的 `MAX_ACTIVITY_DAYS` 365 → **371**（53 个整周；
-  两个上界互相镜像，任何一边单独移动都会让真实宿主要么裁掉日历、要么直接拒绝概览读）。
-  `CEILINGS.overview` 16 KiB → **20 KiB**：实测 371 天 activity 系列 6,399 B、
-  真实 182 天概览回答 10,697 B、同一回答装真实整年系列 **13,910 B**（余 6,570 B）；
-  新增的"满年 fixture"（371 天、每天两位数 created/updated 加真实形状的
-  counts/tags/recent/digest）**15,209 B** 且**不被裁剪**。若仍停在 16 KiB，
-  `shrink()` 的第一级就会把宽窗口收回 84 天，热度图会静默缩回 12 周。
-  `shrink()` 顺序不变。
+- **The Overview activity window expands to a full year, and the wire ceiling rises from
+  16 KiB to 20 KiB.** The route's `ACTIVITY_DAYS_MAX` goes 182 → **371** (clamped to
+  84..371; default/invalid still falls back to 84), and `MAX_ACTIVITY_DAYS` in
+  `lib/index-stats.js` goes 365 → **371** (53 whole weeks; the two upper bounds mirror
+  each other, and moving either one alone would make the real host either crop the calendar
+  or reject the overview read outright). `CEILINGS.overview` goes 16 KiB → **20 KiB**:
+  measured, the 371-day activity series is 6,399 B, the real 182-day overview answer is
+  10,697 B, and that same answer carrying the real full-year series is **13,910 B** (6,570
+  B of headroom); the new "full-year fixture" (371 days, double-digit created/updated each
+  day, plus realistic shapes of counts/tags/recent/digest) is **15,209 B** and **is not
+  trimmed**. Had it stayed at 16 KiB, the first `shrink()` step would pull the wide window
+  back to 84 days and the heat map would silently shrink back to 12 weeks. The `shrink()`
+  order is unchanged.
 
-- **README 双语对重写为 1.0.0 形态（两份文档仍然对等）。** 参考 DSH 生态插件的
-  README 结构补上：顶部徽章与一句话定位、**亮点表**（从纯 Markdown 记忆、协议/适配器、
-  六个工具、混合检索、蒸馏与整理，到实时记忆面板与知识图谱）、**截图**一节（概览的
-  GitHub 式活动日历、最近变化活动轨、健康仪表盘与就地结果、检索、图谱；图片放在仓库
-  根 `assets/`，不进 npm 包）、以及把面板与图谱拆成 `#### 概览 / 最近变化 / 健康 /
-  图谱` 四个小节。图谱部分改正了一个早已过时的说法（"最多显示 500 个节点"——0.4.3 起
-  画全部节点），并写清 0.4.x 的实际能力：全量投影 + 视口剔除、Obsidian D3 回退的 1:1
-  移植（位置逐点一致、真实 1,236 节点不合并、静止最小邻距约 112）、设置按 origin
-  持久化、读/写/检索/注入召回的图谱提示。releases 一节新增 **1.0.0 兼容承诺**的说明。
+- **The bilingual README pair is rewritten in the 1.0.0 form (the two documents remain
+  equivalent).** Following the README structure of DSH ecosystem plugins, it adds: top
+  badges and a one-line positioning, a **highlights table** (from plain-Markdown memory,
+  the protocol/adapters and the six tools, through hybrid retrieval, distillation and
+  curation, to the live memory panel and knowledge graph), a **screenshots** section
+  (Overview's GitHub-style activity calendar, the Recent changes activity rail, the Health
+  dashboard and inline results, Search, and Graph; images go at the repository root in
+  `assets/`, not into the npm package), and splits the panel and graph into the four
+  subsections `#### 概览 / 最近变化 / 健康 /
+  图谱`. The graph section corrects a long-outdated claim ("shows at most 500 nodes" —
+  since 0.4.3 it draws all nodes) and spells out 0.4.x's actual capabilities: full
+  projection + viewport culling, a 1:1 port of Obsidian's D3 fallback (point-for-point
+  identical positions, real 1,236 nodes without merging, resting minimum neighbor distance
+  about 112), settings persisted per origin, and graph hints for read/write/search and
+  injected recall. The releases section adds an explanation of the **1.0.0 compatibility
+  promise**.
 
 ### Fixed
 
-- **「整理热层」与「发布项目摘要」在桌面版报 "same-origin request required"。**
-  根因不是 CSRF 校验写错，而是桌面 GUI 的传输层：DSH 桌面版用 `dsh-app://` 自定义
-  协议装载界面，主进程的 `forwardWebRequest` 在转发到 loopback 之前删掉
-  `host`/`origin`/`cookie`/`sec-fetch-site`，于是每个面板 POST 到达路由时都**没有
-  Origin**；而会话/绑定等读请求因为 `trusted()` 容忍缺 Origin 而正常工作，只有
-  preview/confirm 的"必须有 Origin"栅栏把它们全部 403 掉。在真实宿主上用 curl 复现：
-  无 Origin → 403 forbidden，带 Origin → 200。
-  修复：变更请求现在要求 JSON content-type，并且**要么**带匹配的 Origin（`trusted()`
-  已经比对），**要么**带面板自己的 `x-obsidian-mem-panel: 1` 头。为什么这仍是同源栅栏：
-  网页无法在没有预检的情况下发送自定义头或 application/json，而这条路由从不应答
-  预检；`trusted()` 仍强制 loopback + Host + sec-fetch-site。客户端在每次面板 POST
-  上带该头；两半的标记字面量由一条读两个源文件的测试钉住。真实路由探针的栅栏矩阵：
-  无 Origin 无头 → 403；无 Origin 带头 → 通过栅栏；坏 Origin → 403。
+- **"Compact hot zone" and "Publish project digest" report "same-origin request required"
+  in the desktop app.** The root cause is not a mis-written CSRF check but the desktop
+  GUI's transport layer: the DSH desktop app loads the interface with the `dsh-app://`
+  custom protocol, and the main process's `forwardWebRequest` strips
+  `host`/`origin`/`cookie`/`sec-fetch-site` before forwarding to loopback, so every panel
+  POST reaches the route with **no Origin**; session/binding and other read requests work
+  because `trusted()` tolerates a missing Origin, and only the preview/confirm "must have
+  an Origin" fence 403s them all. Reproduced with curl on the real host: no Origin → 403
+  forbidden, with Origin → 200.
+  Fix: mutation requests now require a JSON content-type and **either** a matching Origin
+  (`trusted()` already compares it) **or** the panel's own `x-obsidian-mem-panel: 1`
+  header. Why this is still a same-origin fence: a web page cannot send a custom header or
+  application/json without a preflight, and this route never answers preflight;
+  `trusted()` still enforces loopback + Host + sec-fetch-site. The client sends the header
+  on every panel POST; a test that reads both source files pins the marker literal on both
+  halves. The real route probe's fence matrix: no Origin and no header → 403; no Origin
+  with header → passes the fence; bad Origin → 403.
 
-- **「新建与更新」柱状图从左边开始。** 窗口按宽度仍是 12..26 个周日开头的周，但
-  只在**开头**丢弃 `created + updated === 0` 的空周，所以第一根柱子落在 x = 0
-  （实测 320px 下 firstBarX 从 72 → **0**，6 个数据周画 6 根柱），中间的安静周和
-  窗口尾部的周都保留；分节标题改报裁剪后的周数（真实数据 `近 6 周净增 831`），
-  总量仍覆盖线上窗口的全部周，全零时的空句子保留完整窗口周数。
-  柱子的屏幕宽度也加了上限（再长的窗口不会把每根柱压成细线，再短的窗口也不会把
-  6 根柱拉成 65 px 的色块）。
+- **The "Created & updated" bar chart starts at the left.** The window is still 12..26
+  Sunday-first weeks by width, but empty weeks with `created + updated === 0` are dropped
+  only at the **head**, so the first bar lands at x = 0 (measured at 320px: firstBarX goes
+  from 72 → **0**, 6 data weeks draw 6 bars); quiet weeks in the middle and weeks at the
+  window tail are kept; the section heading now reports the trimmed week count (real
+  data: `近 6 周净增 831`), totals still cover all weeks in the wire window, and the empty
+  sentence for all-zero keeps the full window week count. On-screen bar width also has a
+  cap (a longer window no longer squeezes every bar into a hairline, and a shorter window
+  no longer stretches 6 bars into 65 px blocks).
 
-- **热度图 tooltip 的边缘夹取。** 见上面 Added 里的 tooltip 一条：第一版只夹中心点，
-  实测在 320px 面板上左右各溢出约 44 px；现在按测得宽度夹取盒子边缘。
+- **Heat map tooltip edge clamping.** See the tooltip bullet in Added above: the first
+  version clamped only the center point and measured about 44 px of overflow on each side
+  of a 320px panel; it now clamps the box edges by the measured width.
 
-- **最近变化竖线的对比度**：第一版竖线用 `border-l1`（实测约 4% alpha，在截图里几乎不可见），
-  现在改用 `label-secondary` 22% 的 1px 发丝线，仍连续、仍只用 token。
+- **Recent changes vertical-line contrast**: the first version used `border-l1` (measured
+  at about 4% alpha, nearly invisible in the screenshot); it now uses a 1px hairline of
+  `label-secondary` at 22%, still continuous and still token-only.
 
-- **健康视图零改动**：320/375/659/720 四个宽度下五个分节的 y/高度与基线逐项一致。
+- **The Health view is unchanged**: at four widths 320/375/659/720, the five sections'
+  y/height match the baseline item for item.
 
-- **打开面板时的启动竞态不再被误报为「记忆接口未就绪（路由未注册）」。** 用户重启 DSH 后第一次打开面板
-  会看到「重启 dsh 后重试」。根因有两层：面板的 `post()` 把**任何** 404 都当成"路由未注册"并置为
-  fatal（停止轮询）；而路由又把 `session-missing` 映射成 404 —— 启动瞬间面板可能先于插件路由/会话
-  就绪而发第一次读（这不是永久故障，一秒内就会好）。实测：不存在的 sessionId 让路由回
-  `404 {error:{code:'session-missing'}}`。修复：
-  - 路由的 `session-missing` 改为 **503**（`error.code` 与文案不变），404 从此只表示"这条 HTTP 路由
-    确实不存在"；
-  - `post()` 遇到 404 先读响应体：带 `error.code` 的信封按编码错误处理（兼容旧宿主仍回 404 的
-    session 错误），只有无信封的 404 才是路由缺失；
-  - 轮询在拿到第一份数据之前把 `route`/`session-missing` 当**瞬时**状态：不清空、不置 fatal，
-    额外做约 1 秒一次的快速重试（连续最多 20 次，与 15 秒轮询并存），期间用 `role=status`
-    显示「记忆接口正在启动，正在重试…」/「会话正在恢复，正在重试…」；只有快速重试用尽后才回落到
-    原来的重启提示。测试：plain-404 → 快速重试后恢复、旧宿主编码 404 → 会话重试、20 次上限后
-    的文案、瞬时状态不产生 alert。
+- **The startup race when opening the panel is no longer misreported as "The memory API is
+  not ready (route not registered)".** After a DSH restart, the first time users open the
+  panel they see "restart dsh and try again". There are two root-cause layers: the panel's
+  `post()` treats **any** 404 as "route not registered" and marks it fatal (stopping
+  polling), while the route in turn maps `session-missing` to 404 — at startup the panel
+  can send its first read before plugin routes/sessions are ready (this is not a permanent
+  failure and resolves within a second). Measured: a nonexistent sessionId makes the route
+  return `404 {error:{code:'session-missing'}}`. Fix:
+  - the route's `session-missing` becomes **503** (`error.code` and the message stay the
+    same), and 404 now means only "this HTTP route really does not exist";
+  - on a 404, `post()` first reads the response body: an envelope with `error.code` is
+    handled as a coded error (compatible with older hosts that still return 404 for
+    session errors), and only a 404 without an envelope is a missing route;
+  - until it gets its first data, polling treats `route`/`session-missing` as
+    **transient**: it does not clear the panel and does not mark it fatal, and adds a fast
+    retry about once per second (up to 20 consecutive attempts, alongside the 15-second
+    poll); during that time `role=status` shows "The memory API is starting, retrying…" /
+    "The session is being restored, retrying…"; only after the fast retries run out does
+    it fall back to the old restart prompt. Tests: plain-404 → recovers after the fast
+    retry, old-host coded 404 → session retry, the message after the 20-attempt limit,
+    and a transient state produces no alert.
 
-- **「整理热层」「发布项目摘要」给出可见且诚实的反馈。** 用户在健康页点这两个按钮后"感觉没反应、
-  看不到整理痕迹"。实测两件事：
-  - **发布项目摘要确实在工作**：确认后 `_meta/digest.md` 的内容 SHA-256 与 mtime 都变了
-    （`status: updated`，1,625 字符），只是唯一的成功提示在**页面最顶部**，用户站在热层/摘要卡片
-    处根本看不到；
-  - **整理热层这一步是设计上的 no-op**：热层 5,728 码点 < 触发线 6,030，`planArchive` 在未超过
-    触发线时不搬出任何条目，所以确认结果就是搬出 0/折叠 0/回收 0 —— 但旧预览却写着
-    「可搬出 14 / 本次最多搬出 14 条」，把人误导成"会整理一批"。
-  修复：
-  - 预览按 `used <= trigger` 说真话：warning 写明「热层暂未超过触发线（5,728 / 6,030 码点）：
-    本次整理不会搬出任何条目」，effects 不再承诺搬出数量，只说明可能折叠旧式逐条指针行；
-    超过触发线时保持原来的承诺；
-  - 健康页把每个操作的结果**就地**画在拥有该按钮的卡片里（热层/今日摘要/队列），带操作时间
-    （`role=status`），不再依赖页面顶部提示；按钮在预览/确认期间显示「整理中…/发布中…/重试中…」；
-  - 结果文案：未搬出 → 「未搬出内容：热层 5,728/9,000 字符，未到触发线 6,030（超过触发线后才会
-    归档条目）」；搬出 → 「已整理：搬出 N 条、折叠 M 行、回收 C 字符」；摘要 → 「摘要已更新：
-    path（N 字符）」/「摘要无变化：内容与上次一致，未写入文件」；
-  - 热层卡片在按钮旁提前显示「已超过触发线（会归档条目）/ 未到触发线（整理不会搬出条目）」；
-    服务端 `mutateHot` 结果补 `trigger` 字段（admin compact 的 hotStatus 已带，零额外读取）。
+- **"Compact hot zone" and "Publish project digest" give visible and honest feedback.**
+  After clicking these two buttons on the Health page, users "felt nothing happened and
+  could see no trace of compaction". Measured two things:
+  - **Publish project digest really works**: after confirming, `_meta/digest.md`'s content
+    SHA-256 and mtime both changed (`status: updated`, 1,625 chars), but the only success
+    notice was at the **very top of the page**, invisible to a user standing at the
+    hot-layer/digest card;
+  - **the Compact hot zone step is a designed no-op**: the hot layer's 5,728 code points <
+    the trigger of 6,030, and `planArchive` moves no entries when the trigger has not been
+    crossed, so the confirm result was moved 0 / folded 0 / reclaimed 0 — yet the old
+    preview said "Movable 14 / moves at most 14 this time", misleading people into
+    thinking it "would compact a batch".
+  Fix:
+  - the preview tells the truth under `used <= trigger`: its warning says "The hot zone is
+    below its trigger (5,728 / 6,030 code points): this compact moves no entries", the
+    effects no longer promise a move count and only say legacy per-entry pointer lines may
+    be folded; above the trigger the original promise stands;
+  - the Health page draws each operation's result **inline** in the card that owns its
+    button (hot layer/digest/queue), with the operation time (`role=status`), instead of
+    relying on a notice at the top of the page; during preview/confirm the buttons show
+    "Compacting… / Publishing… / Retrying…";
+  - result copy: no move → "Nothing moved: hot zone 5,728/9,000 chars, below the trigger
+    6,030 (entries are archived only after the trigger is crossed)"; moved → "Compacted:
+    N moved, M folded, C chars reclaimed"; digest → "Digest updated: path (N chars)" /
+    "Digest unchanged; content matches the last run, so no file was written";
+  - the hot-layer card shows ahead of time next to the button "Past the trigger (entries
+    will be archived) / Below the trigger (compacting moves nothing out)"; the server's
+    `mutateHot` result gains a `trigger` field (admin compact's hotStatus already carries
+    it; no extra read).
 
-- **最近变化不再只剩"今天"。** 用户反馈记忆改动多时只能看到今天的分组。根因是路线固定返回
-  `index.recent({limit: 8})` 的 8 条最新笔记，而忙碌的一天里这 8 条可能全是今天（实测该 payload
-  8/8 行 `updated`=2026-10-31，同日 digest 报 45 条新建）。修复：
-  - 路线改为**按天取样**：内部扫最近 500 条（`RECENT_SCAN_LIMIT`），按行 `updated` 的日期分组，
-    取最新 **4 个不同日期**、每天最多 **2 条**，线上 `recent` 数组形状与长度（≤8）不变，所以
-    16→20 KiB 的 payload 上限不受影响；无 `updated` 的行进最后的"未知"桶，且不会挤掉有日期的天；
-  - `lib/index-db.js` 的 `recent()` 内部上限从 50 提到 500（只放宽内部扫描，返回给浏览器的仍然 ≤8 条）；
-  - 客户端用概览已有的 371 天 activity 系列算每天的总变化数：被抽样的天显示「共 N 条」+ 一行
-    「仅显示最近 K 条」；最坏情况（抽样 8 条仍全是同一天）再从 activity 补最多 **2 个更早的日期**
-    作为只有日期和「共 N 条」的汇总组，未知组仍在最后。测试：忙碌日 fixture（今天 45 条只抽 2 条、
-    昨天 7 条抽 2 条、更早两天各 2 条）断言分组、计数、抽样提示与顺序；另有一条"全部行都是今天"
-    的 fixture 断言补出的两个汇总组。
+- **Recent changes no longer shows only "Today".** Users reported that when many memories
+  changed they could see only today's group. The root cause was that the route always
+  returned the 8 latest notes from `index.recent({limit: 8})`, and in a busy day those 8
+  could all be from today (measured: in that payload 8/8 rows had `updated`=2026-10-31,
+  while the same day's digest reported 45 created). Fix:
+  - the route **samples by day**: internally it scans the latest 500 (`RECENT_SCAN_LIMIT`),
+    groups rows by their `updated` date, and takes the latest **4 distinct dates** with at
+    most **2 rows** per day; the wire `recent` array's shape and length (≤8) do not
+    change, so the 16→20 KiB payload ceiling is unaffected; rows without `updated` go into
+    the final "Unknown" bucket and do not push out dated days;
+  - the internal limit of `recent()` in `lib/index-db.js` rises from 50 to 500 (only the
+    internal scan is widened; the browser still receives ≤8 rows);
+  - the client uses the 371-day activity series the Overview already has to compute each
+    day's total changes: sampled days show "N entries in total" + a line "Showing the
+    latest K only"; in the worst case (the 8 samples are still all one day) it adds up to **2
+    earlier dates** from activity as aggregate-only groups holding just the date and the
+    total, with the Unknown group still last. Tests: a busy-day fixture (45 today, only 2
+    sampled; 7 yesterday, 2 sampled; 2 each on two earlier days) asserts the grouping,
+    counts, sampling hints and order; another "all rows are today" fixture asserts the two
+    added aggregate groups.
 
 
 ### Untested / known limits for this round
 
-- 桌面 Electron 侧栏本身没有重新截图：仓库文件是桌面 profile 的硬链接快照，本轮改动
-  需要**完全退出 DSH 重开**后才会出现在用户的侧栏里；验证用的是真实 view 模块、
-  真实样式表、真实宿主 tokens 在 headless Chrome 里的渲染与真实路由探针。
-- 运行中的宿主仍然挂着旧路由；371 天窗口与 Origin 栅栏是用真实代码的 loopback 探针
-  证明的，不是在运行中的 GUI 里点按钮证明的。
-- 实时刷新与两个维护按钮的真实浏览器点击没有端到端跑过（各自有单元测试覆盖）。
-- 本轮（round-5）的三个 bug 都用真实运行宿主复现过（curl）：不存在的 session 回
-  `404 {code:'session-missing'}`；`compact-hot` 确认回 `moved 0/folded 0/reclaimed 0`
-  （5,728 < 触发线 6,030）；`refresh-digest` 确认真的改写了 `_meta/digest.md`
-  （内容 hash 与 mtime 变化，1,625 字符）。**修复后的服务端行为**（503 session 状态、
-  按天取样的 recent、预览文案、`mutateHot.trigger`）由单元测试覆盖，但真实宿主仍需
-  重启加载新代码后才能在 GUI 里点按钮做端到端复验；客户端新 UI（就地结果、按钮繁忙文案、
-  启动重试提示）由面板测试覆盖，未在真实侧栏里重新截图。
-- DPR ≠ 1、Windows 字体、<320px 与 >720px 面板宽度没有覆盖。
+- The desktop Electron sidebar itself was not re-screenshotted: the repository files are a
+  hard-link snapshot of the desktop profile, so this round's changes appear in the user's
+  sidebar only after **completely quitting and reopening DSH**; the verification used the
+  real view module, real stylesheets and real host tokens rendered in headless Chrome, plus
+  the real route probe.
+- The running host still carries the old route; the 371-day window and the Origin fence
+  were proved with a loopback probe against real code, not by clicking buttons in the
+  running GUI.
+- Real browser clicks for live refresh and the two maintenance buttons were not run
+  end-to-end (each has unit-test coverage).
+- All three round-5 bugs were reproduced on the real running host (curl): a nonexistent
+  session returns `404 {code:'session-missing'}`; `compact-hot` confirms with
+  `moved 0/folded 0/reclaimed 0` (5,728 < trigger 6,030); `refresh-digest` confirms it
+  really rewrote `_meta/digest.md` (content hash and mtime changed, 1,625 chars).
+  **The server behavior after the fix** (503 session state, day-sampled recent, preview
+  copy, `mutateHot.trigger`) is covered by unit tests, but the real host still needs a
+  restart to load the new code before buttons can be clicked in the GUI for end-to-end
+  re-verification; the new client UI (inline results, busy button copy, startup retry
+  notice) is covered by panel tests and was not re-screenshotted in the real sidebar.
+- DPR ≠ 1, Windows fonts, and panel widths <320px and >720px were not covered.
 
 ## 0.4.4 — 2026-10-30
 
 ### Fixed
 
-- **图谱 1:1 复刻 Obsidian 的模拟器，移动中的节点也不再挤成环带。** 用户重启后反馈：
-  静止时的环带已减轻，但**只要节点在动**（刚进入页面、拖拽加热）又复现；要求按 Obsidian
-  实现一比一复刻。根因是此前两处本地改动：`client/graph-worker.js` 在 d3 fallback 上
-  加了 `distanceMax(2500)`/`theta(1.2)`，并按节点数换用/丢弃碰撞；`lib/graph-renderer.js`
-  给冷启动加了 phyllotaxis spiral 播种（Obsidian 没有这个分支）。这次按本机 Obsidian
-  1.14.4 的 `obsidian.asar` 提取件重做：`/sim.js`（17,693 B，sha256 `549be2f…`，与
-  2026-09-28 记录相同）的 d3 fallback 逐常量照搬（forceX/Y 0.1、link 250、charge
-  -1000/distanceMin 30、collide 60/0.5 始终开启、alpha 300 步、velocityDecay 0.6），
-  删除了大小策略与网格碰撞；`app.js` 的 `setData` 播种规则（邻居均值 ± sqrt(3600·新增)
-  抖动；无已放置邻居时随机角 + 环）与拖拽消息（alpha .3 / alphaTarget .3 / 释放
-  alphaTarget 0）也按原样复刻，删除了 spiral 冷启动。验证：同一 400 节点/592 边真实
-  子图、同一初始位置，300 tick 后新 worker 与 Obsidian `sim.js` fallback 的节点位置
-  **逐点完全一致（max/mean delta = 0.000）**，旧 worker 相对它最大偏差 530.1、均值
-  144.5；真实 1,236 节点初始布局动画帧（480×800，t=150/350/700/1400/3000 ms）的
-  最小对距 2.2/1.6/2.8/11.0/10.7 → **7.6/15.6/19.1/29.7/36.5**，静止后最小邻距中位
-  仍约 112。未复制 Obsidian 的 wasm 模拟器（其自有二进制）与 SharedArrayBuffer 快路径；
-  fallback 的 quadtree 碰撞在超大图（>2000 节点）比此前的本地调优慢，这是 1:1 行为的
-  代价，Windows 性能未复测。测试：`test/graph-worker.test.js` 的策略用例改为 parity
-  不变量（902 叶子密环最小对距 > 40），`test/graph-renderer.test.js` 新增「冷启动播种
-  与 app.js 一致、拖拽协议与 app.js 一致」用例；记录见 `docs/obsidian-graph-source.md`
-  2026-10-31 节。
+- **The graph is a 1:1 replica of Obsidian's simulator, and moving nodes no longer bunch
+  into a ring band.** Users reported after a restart: the band at rest had lessened, but
+  **as soon as nodes move** (just entering the page, drag heating) it reappeared; they
+  asked for a 1:1 replica of Obsidian's implementation. The root cause was two earlier
+  local changes: `client/graph-worker.js` added `distanceMax(2500)`/`theta(1.2)` to the d3
+  fallback and switched to or dropped collision by node count, and `lib/graph-renderer.js`
+  added phyllotaxis spiral seeding for cold starts (Obsidian has no such branch). This
+  time it was redone from the local Obsidian 1.14.4 `obsidian.asar` extract: the d3
+  fallback of `/sim.js` (17,693 B, sha256 `549be2f…`, the same as recorded on 2026-09-28)
+  was copied constant for constant (forceX/Y 0.1, link 250, charge -1000/distanceMin 30,
+  collide 60/0.5 always on, alpha 300 steps, velocityDecay 0.6), removing the size policy
+  and grid collision; `app.js`'s `setData` seeding rule (neighbor mean ± sqrt(3600·added)
+  jitter; a random angle + ring when no placed neighbor exists) and drag messages (alpha
+  .3 / alphaTarget .3 / release alphaTarget 0) were replicated as-is, removing the spiral
+  cold start. Verification: the same real 400-node/592-edge subgraph at the same initial
+  positions, after 300 ticks the new worker's node positions match Obsidian's `sim.js`
+  fallback **exactly, point for point (max/mean delta = 0.000)**, while the old worker
+  deviates from it by at most 530.1 with a mean of 144.5; for a real 1,236-node initial
+  layout animation (480×800, t=150/350/700/1400/3000 ms), the minimum pairwise distance
+  goes 2.2/1.6/2.8/11.0/10.7 → **7.6/15.6/19.1/29.7/36.5**, and the median minimum
+  neighbor distance at rest is still about 112. Obsidian's wasm simulator (its own binary)
+  and the SharedArrayBuffer fast path were not copied; the fallback's quadtree collision is
+  slower than the previous local tuning on very large graphs (>2000 nodes), which is the
+  cost of 1:1 behavior; Windows performance was not re-measured. Tests:
+  `test/graph-worker.test.js`'s policy case became a parity invariant (minimum pairwise
+  distance > 40 in a 902-leaf dense ring), and `test/graph-renderer.test.js` gained a
+  "cold-start seeding matches app.js, drag protocol matches app.js" case; the record is the
+  2026-10-31 section of `docs/obsidian-graph-source.md`.
 
-- **概览「新建与更新」的「更新」不再恒为 0。** 根因是 `lib/index-stats.js` 的
-  `bucketOneDay` 把互斥做在了**窗口**级：只要 `created` 落在窗口内就直接 `return`，
-  永远不再计 `updated`。概览用 84 天窗口，而本 vault 的 950 条笔记全部创建于窗口内，
-  于是 13 周的更新柱被数学上钉死为 0——同一份数据「健康」页今日摘要却能报出 5 条更新，
-  两个视图自相矛盾。修复改为**同日互斥**：同日创建 + 编辑仍算一次创建，跨日编辑算一次
-  更新（即使创建也在窗口内）；`lib/digest.js` 的 `renderDigest` 对齐同一规则，digest
-  的 days=7/30 也不再出现「窗口越大更新越少」的非单调。真实 vault 只读复算：84 天
-  created 950 / updated **0 → 142**（123 条 supersede 重链 + 13 条正文编辑 + 6 条 hub
-  维护写），digest days=30 的 updated 13 → 40。注意这仍是「frontmatter `updated` 有
-  变化」的口径；只看正文编辑是 13 条，若要更窄口径需另定。
-  `test/index-stats.test.js`（28）与 `test/digest.test.js`（16）新增三情形回归，
-  旧实现 red、新实现 green。
+- **The "updated" value of Overview's "Created & updated" is no longer always 0.** The
+  root cause was that `bucketOneDay` in `lib/index-stats.js` applied the mutual exclusion
+  at the **window** level: as soon as `created` fell in the window it `return`ed and never
+  counted `updated`. The Overview uses an 84-day window, and all 950 notes in this vault
+  were created inside it, so the 13-week updated bars were mathematically pinned to 0 —
+  the same data's "Health" page digest could report 5 updates, making the two views
+  contradict each other. The fix makes the exclusion **same-day**: created + edited on the
+  same day still counts as one create, while an edit on a different day counts as an
+  update (even if the create is also inside the window); `renderDigest` in `lib/digest.js`
+  follows the same rule, and the digest's days=7/30 no longer shows the "bigger window,
+  fewer updates" non-monotonicity. Read-only recomputation on the real vault: over 84
+  days, created 950 / updated **0 → 142** (123 supersede re-chains + 13 body edits + 6 hub
+  maintenance writes), and digest days=30 updated 13 → 40. Note that this is still the
+  "frontmatter `updated` changed" definition; body edits alone are 13, and a narrower
+  definition would need to be decided separately. `test/index-stats.test.js` (28) and
+  `test/digest.test.js` (16) gain three-case regressions, red on the old implementation
+  and green on the new.
 
-- **标签频率的长名字不再被直接隐掉。** 0.4.3 的 treemap 判定
-  `box.w < nameWidthOf(name)` 要求**完整名字**的预测宽度，而宽度模型把 latin 预估为
-  9 px/字符，真实字体（11px）实测只有 5.0–6.4 px/字符，多预测 32–52%：用户 659px 面板
-  下 24 个块只显示 16 个名字，被隐的 8 个里 7 个其实放得下（`verification` 实测
-  60.01px vs 块内宽 79px），最大块 `obsidian-mem` 的名字只在 581–707px 窗口出现
-  （580px 时差 0.1px），更窄或更宽都消失。修复：宽度模型校准为
-  `{cjk:11, latin:6.6, digit:7, other:5.6}`，判定改为「完整名字放不下**且**块宽 < 44px」
-  才降级为只显示数字；其余一律渲染名字，溢出交给既有的 CSS 省略号（`title` 与
-  `mem-sr` 全量清单不变）。真实 payload 实测各宽度显示名字数 320/375/480/590/659/720
-  = 3/4/10/18/16/17 → **8/15/20/23/24/24**，659px 下只剩 `dsh-obsidian-mem` 一个
-  省略号；旧的「破碎字形」缺陷来自 26px 高度门槛，已由 41px 两行门槛解决，与宽度
-  省略号无关。记录见 `docs/validation/panel-label-and-spacing-2026-10-30.md`。
+- **Long names in Tag frequency are no longer silently hidden.** The 0.4.3 treemap
+  decision `box.w < nameWidthOf(name)` required the predicted width of the **full name**,
+  but the width model estimated latin at 9 px/char while the real font (11px) measures
+  only 5.0–6.4 px/char, over-predicting by 32–52%: in the user's 659px panel, 24 blocks
+  showed only 16 names, and 7 of the 8 hidden ones actually fit (`verification` measured
+  60.01px vs a 79px inner block width); the largest block `obsidian-mem`'s name
+  appeared only in a 581–707px window (at 580px it missed by 0.1px) and vanished when
+  narrower or wider. Fix: the width model is calibrated to
+  `{cjk:11, latin:6.6, digit:7, other:5.6}`, and the decision degrades to number-only only
+  when "the full name does not fit **and** the block width is < 44px"; everything else
+  renders the name, with overflow left to the existing CSS ellipsis (the full `title` and
+  `mem-sr` lists are unchanged). On the real payload, the number of names shown per width
+  320/375/480/590/659/720 = 3/4/10/18/16/17 → **8/15/20/23/24/24**; at 659px only
+  `dsh-obsidian-mem` is left with an ellipsis; the old "broken glyphs" defect came from
+  the 26px height threshold and was already solved by the 41px two-line threshold, so it
+  is unrelated to the width ellipsis. The record is
+  `docs/validation/panel-label-and-spacing-2026-10-30.md`.
 
-- **新建与更新分流柱改成直角矩形，KPI 四格居中。** 分流柱的 created/updated 两个
-  `rect` 各带 `rx:2`，圆角把两段从共享零线处各切掉一块，视觉上出现缝隙、短柱像压扁的
-  药丸；几何本身已保证 `created.y + height = updated.y = 40`，删掉 `rx` 后两段在零线处
-  干净相接（测试钉住：无 rx、同周两段下沿 = 上沿 = 零线、x/width 一致）。KPI 四格此前
-  左对齐，宽面板下每格右侧大片留白、整组看起来偏左：`.mem-kpi` 改 `align-items:center`，
-  sparkline 限宽 120px 并随格心居中——659px 实测四格中心 x=93.63，标签/数值行/spark
-  中心都对齐到 93.63；320px 的 2×2 布局与区块高度不回归。
+- **The Created & updated flow bars become square-cornered rectangles, and the four KPI
+  cells are centered.** The flow bars' two `rect` elements, created and updated, each had
+  `rx:2`; the rounded corners cut a piece out of both segments at the shared zero line,
+  visually opening a gap and making short bars look like squashed pills. The geometry
+  already guarantees `created.y + height = updated.y = 40`, and after removing `rx` the two
+  segments meet cleanly at the zero line (tests pin it: no rx, the two segments' bottom
+  edge = top edge = the zero line in the same week, and matching x/width). The four KPI
+  cells were previously left-aligned, leaving a large blank on the right of each cell in a
+  wide panel and making the whole group look left-shifted: `.mem-kpi` moves to
+  `align-items:center`, and the sparkline is capped at 120px and centered on the cell —
+  measured at 659px, the four cells' centers are at x=93.63, with label/value row/spark
+  centers all aligned to 93.63; the 320px 2×2 layout and section height do not regress.
 
-- **概览的搜索框与首块内容之间的间距最终收到 18px。** 组合进 shell 后 viewhead 被隐藏，
-  `.mem-kpiline` 作为第一张图的 14px 顶部间距没有撤掉，与搜索行 10px 底部内边距、
-  `.mem-view` 18px 顶部内边距叠成 42px（健康/检索/图谱首内容当时是 28px）。两轮修复：
-  先把首个 `.mem-kpiline` 的 margin 归零（42→28），再把 `.mem-view` 顶部内边距 18→8
-  （28→**18px**）——搜索行 10 + 正文 8，四个视图共用同一条内边距，实测
-  320/375/480/590/659/720 全部 18px。
+- **The gap between Overview's search box and its first content block is finally 18px.**
+  After being composed into the shell, viewhead is hidden, and `.mem-kpiline`'s 14px top
+  spacing as the first chart's margin was not removed; with the search row's 10px bottom
+  padding and `.mem-view`'s 18px top padding it stacked to 42px (Health/Search/Graph's
+  first content was then at 28px). Two rounds of fixes: first zero the margin on the first
+  `.mem-kpiline` (42→28), then take `.mem-view`'s top padding 18→8 (28→**18px**) — search
+  row 10 + body 8, with all four views sharing the same padding; measured, all widths
+  320/375/480/590/659/720 are 18px.
 
-- **活动热度图随面板变宽展示更长时段。** 旧实现固定 12 周、`max-width:292px` 居中，
-  宽面板两侧各空出约 169px。现在视图一次请求 `days:182`（26 周），按测得正文宽取尾部
-  整周切片（12→26 周，cell 约 21-22px），grid 填满正文：实测 320px 292/12 周（不变）、
-  375px 347/15、480px 452/19、590px 562/24、659px 631/26、720px 692/26（24.7px 封顶），
-  无横向溢出；flowBars 共用同一窗口（659px 下 viewBox 140→308，每柱约 16.4px 仍有
-  自己的周 title）。路由新增 `days` 参数并把窗口钳在 84..182（缺省/非法→84，>182→182，
-  旧视图不发 days 时行为完全不变），`shrink()` 第一步先把超设计窗口的 activity 收回
-  84 天再走原 §3.6 顺序。真实数据 182 天 envelope **10,704B**（84 天 9,038B），距 16KB
-  上限余 5,680B；84 天复算与实时 payload 逐字节相等后扩窗验证。
+- **The Activity heat map shows a longer period as the panel widens.** The old
+  implementation was fixed at 12 weeks, centered with `max-width:292px`, leaving about
+  169px empty on each side of a wide panel. The view now requests `days:182` (26 weeks)
+  once and takes whole-week slices from the tail by measured body width (12→26 weeks,
+  cells about 21-22px), with the grid filling the body: measured, 320px 292/12 weeks
+  (unchanged), 375px 347/15, 480px 452/19, 590px 562/24, 659px 631/26, 720px 692/26
+  (capped at 24.7px), with no horizontal overflow; flowBars shares the same window (at
+  659px the viewBox goes 140→308, and each bar of about 16.4px still has its own week
+  title). The route adds a `days` parameter and clamps the window to 84..182
+  (default/invalid→84, >182→182; when an old view sends no days, behavior is completely
+  unchanged), and the first `shrink()` step pulls activity above the designed window back
+  to 84 days before the original §3.6 order. Real data: the 182-day envelope is **10,704B**
+  (84 days 9,038B), 5,680B below the 16KB ceiling; after an 84-day recomputation matched
+  the live payload byte for byte, the window expansion was verified.
 
 ## 0.4.3 — 2026-10-30
 
 ### Added
 
-- **图谱画出范围内的每一个节点，不再按连接数截断。** 之前路由传 `limit: 500`，
-  投影再按度数排序取前 N 并回一个 `truncated` 标记，节点一多就变成"只显示最能连的
-  那一小撮"——被藏起来的节点连同通向它的边一起消失，因为一条边指到一个没画出的
-  目标时，那条边也就没人能看见。现在 `index.graph()` 省略 `limit`（默认 `null`）即返回
-  整个投影，路由不再传上限，`truncated` 只在调用方显式要一个有界页时才可能为真。
-  约束从一个"数据层丢事实"的问题变成一个"渲染层丢工作"的问题：画布逐帧剔除视口外
-  的节点、边和标签，这是唯一能在不丢事实的前提下丢弃计算的层。验证：
-  `test/graph.test.js` 双后端新增一例，断言无 limit 时 `nodes.length === total`、
-  25 条孤立笔记与被链接的笔记同时在列、`truncated === false`，并保留一例证明显式
-  `limit: 2` 仍返回有界页且 `truncated === true`；`test/panel-client.test.js` 断言路由
-  不再传 limit、面板不再带截断词汇、以及"N 个节点 · M 条连接"的读数。
+- **The graph draws every node in scope and no longer truncates by connection count.**
+  Previously the route passed `limit: 500`, the projection sorted by degree, took the top
+  N and returned a `truncated` marker; with many nodes this became "show only the most
+  connected handful" — hidden nodes disappeared together with the edges leading to them,
+  because when an edge points at an undrawn target, that edge cannot be seen either. Now
+  `index.graph()` omitting `limit` (default `null`) returns the whole projection, the
+  route no longer passes a limit, and `truncated` can be true only when a caller
+  explicitly asks for a bounded page. The constraint moves from "the data layer loses
+  facts" to "the rendering layer loses work": the canvas culls nodes, edges and labels
+  outside the viewport frame by frame, which is the only layer that can discard
+  computation without losing facts. Verification: `test/graph.test.js` gains a case on
+  both backends asserting that without a limit `nodes.length === total`, 25 isolated notes
+  and linked notes are listed together, and `truncated === false`; a case is kept proving
+  explicit `limit: 2` still returns a bounded page with `truncated === true`;
+  `test/panel-client.test.js` asserts the route no longer passes a limit, the panel no
+  longer carries truncation vocabulary, and the "N nodes · M links" readout.
 
-- **健康页从台账变成仪表盘。** 用户的原话是"健康的部分文字也太多了，我更多的是需要图"。
-  索引卡的 6 行 `<dl>` 变数字格、队列的 3 行 `<dl>` 变排队/失败/延迟堆叠条、热层的
-  逐区 `<ul>` 变区域字符堆叠条、摘要的 8 条 findings 变严重度横条（最多留 3 条 + 余项）、
-  诊断的 20 行时间线变事件类型频率横条（最近 3 条）。摘要带本身是四格仪表：每格一个
-  读数加一条按状态着色的计量条。每节实测文字行：索引 0、队列 ≤1、热层 0、摘要 4、
-  诊断 3。所有读数仍由数字承担，色相只做身份——这是仓库自己的调研结论（面积与色相
-  是精度最低的通道，不许单独承载数字）。
+- **The Health page goes from a ledger to a dashboard.** The user's own words were "the
+  health part has too much text; what I need more is charts". The Index card's 6-row
+  `<dl>` becomes number cells, the Queue's 3-row `<dl>` becomes a queued/failed/deferred
+  stacked bar, the hot layer's per-zone `<ul>` becomes a per-zone character stacked bar,
+  the Digest's 8 findings become a severity bar (at most 3 kept + a remainder), and
+  Diagnostics' 20-row timeline becomes an event-type frequency bar (the latest 3). The
+  Digest band itself is a four-cell instrument: each cell has one readout plus a
+  status-colored meter. Measured text lines per section: Index 0, Queue ≤1, hot layer 0,
+  Digest 4, Diagnostics 3. All readouts are still carried by numbers; hue only carries
+  identity — this is the repository's own research conclusion (area and hue are the least
+  precise channels and must not carry numbers alone).
 
 ### Changed
 
-- **标签频率改成 squarified treemap。** 原来的 8 行横条把同一批标签画了又画、把长尾
-  整条藏掉，且与"构成"图重复表达同一件事。现在 292×148 的矩形被精确铺满（面积 ∝
-  出现次数，逐块可验：面积和等于容器、两两不重叠），24 个标签连长尾一起可见，每块
-  印自己的次数。标签页上限由路由从 12 提到 24；`distinct` 仍是真实余数，所以"另有 N
-  个标签"仍是标签个数而不是出现次数。
+- **Tag frequency becomes a squarified treemap.** The old 8-row bars drew the same tags
+  over and over, hid the whole long tail, and duplicated what the "Composition" chart
+  already said. Now the 292×148 rectangle is filled exactly (area ∝ occurrence count,
+  verifiable per block: the areas sum to the container's area and no two overlap), all 24 tags
+  including the long tail are visible, and each block prints its own count. The route
+  raises the tag-page cap from 12 to 24; `distinct` is still the true remainder, so "N
+  other tags" is still a tag count, not an occurrence count.
 
-  关键实现细节，都是测量逼出来的：瓦片印**标签叶**而不是完整名字
-  （`dsh-mem/convention` 在 11px 粗体下要 ~120px，24 标签的图里没有任何一块有那么宽；
-  完整名字仍在 native `title` 与永不截断的 `mem-sr` 清单里）；`is-minor` 按每块**自身**
-  宽高判定，不按排名切——排名切会在第 9 名的窄条印名字、第 10 名的宽块留白。
+  Key implementation details, all forced by measurement: tiles print the **tag leaf**
+  rather than the full name (`dsh-mem/convention` takes ~120px at 11px bold, and no block
+  in a 24-tag chart is that wide; the full name remains in the native `title` and the
+  never-truncated `mem-sr` list); `is-minor` is decided by each block's **own** width and
+  height, not by rank — rank-based switching would print the name in the 9th-place narrow
+  strip and leave the 10th-place wide block blank.
 
-- **窄面板的两处实测缺陷修好。** `@container` 断点原来是 `max-width:359px`：359px 时图标
-  隐藏、三个 24px 标签刚好放得下，而 360px 图标复活吃掉 22px、标签只多拿 6px，于是
-  **360 反而比 359 更挤**（实测 280–307px 与 360–374px 两段共 40 个宽度点全部是省略号）。
-  断点改为 374px 并同时收紧叶片 padding 与条带 gap，280–480 逐像素扫描截断归零，375+
-  完全不变。分区标题在 ≤320px 把"活动热度"折成"活动热/度"，因为 flex 行让标题与右侧
-  读数各自 `flex-shrink:1` 且 `white-space:normal`；改为让**行**换行、标题不拆字、读数
-  溢出时右对齐落到第二行，视图头同构同修。两处都有注入式 A/B 与逐像素复测。
+- **Two measured narrow-panel defects are fixed.** The `@container` breakpoint used to be
+  `max-width:359px`: at 359px the icon was hidden and three 24px tabs just fit, while at
+  360px the icon came back and ate 22px, leaving the tabs only 6px more, so **360 was more
+  cramped than 359** (measured: all 40 width points across 280–307px and 360–374px showed
+  ellipsis). The breakpoint moves to 374px and the leaf padding and strip gap are
+  tightened at the same time; a pixel-by-pixel scan of 280–480 brings truncation to zero
+  and 375+ is completely unchanged. At ≤320px the section heading broke "Activity"
+  mid-word, because the flex row gave the heading and the right-hand readout each
+  `flex-shrink:1` and `white-space:normal`; now the **row** wraps, the heading is not
+  broken mid-word, and an overflowing readout right-aligns onto a second line, with the
+  same fix mirrored in the view header. Both have injection A/B and pixel-by-pixel
+  re-measurement.
 
-- **图谱布局按规模自适应，实测数据支撑。** 逐 force 计时（4000 节点 300 tick）：charge
-  占 72%、collision 26%、link 0.9%——能动的只有前两个。charge 加 `distanceMax(2500)` 与
-  `theta(1.2)` 后 2000 节点单 tick 32.7→9.7ms、4000 节点 50.2→20.9ms，而布局几乎无损
-  （800 节点最小间距 108.8px、零重叠）；`distanceMax(600)` 不采用，它会把铺开尺寸从
-  5597 压到 3158。节点数超过 800 时关掉 collision（>1500 再把 alphaDecay 减半），2000
-  节点收敛 9.86→3.10s、4000 节点 15.06→6.76s。稳定后 worker 直接停止 tick，所以天花板的
-  真实代价是进场那几秒与拖拽重升温；约 1500–2000 节点是"全画"可用的上限，4000 需要
-  布局缓存，不在本轮。
+- **Graph layout adapts to scale, backed by measured data.** Per-force timing (4000 nodes,
+  300 ticks): charge 72%, collision 26%, link 0.9% — only the first two can be adjusted.
+  Adding `distanceMax(2500)` and `theta(1.2)` to charge takes 2000 nodes from 32.7→9.7ms
+  per tick and 4000 nodes from 50.2→20.9ms, with almost no layout loss (800 nodes, minimum
+  spacing 108.8px, zero overlaps); `distanceMax(600)` was not adopted because it would
+  compress the spread size from 5597 to 3158. Above 800 nodes collision is turned off
+  (above 1500 alphaDecay is halved as well), so 2000 nodes converge in 9.86→3.10s and
+  4000 nodes in 15.06→6.76s. Once stable the worker stops ticking outright, so the real
+  cost of the ceiling is the few seconds on entry and drag re-heating; about 1500–2000
+  nodes is the usable limit for "draw everything", and 4000 needs a layout cache, which is
+  not in this round.
 
-  **第一次进场也不再是一团随机云**：旧规则把新节点种在已落位邻居的均值处，那对"一次
-  加一个"是对的，对"整张图同时到达"则每个节点都没有已落位邻居，于是全落在越来越大的
-  环上的随机构点。现在冷启动用黄金角螺旋播种（与力模拟自己给未定位节点用的同一
-  打包），第一帧就已经是一张图。
+  **The first entry is no longer a random cloud either**: the old rule seeded new nodes at
+  the mean of their already-placed neighbors, which is right for "one at a time" but,
+  when "the whole graph arrives at once", leaves every node without a placed neighbor, so all of
+  them landed as random points on ever-growing rings. Cold starts now use golden-angle
+  spiral seeding (the same packing the force simulation uses for unplaced nodes), so the
+  first frame is already a graph.
 
-- **概览图表的纯投影从 `index-db.js` 抽成 `lib/index-stats.js`。** 索引模块是仓库最大的
-  一个文件（2879 行），其中日算术（`shiftDay`/`localDayOfMicros`/`normalizeDay`）、活动
-  窗口与分桶（`activityWindow`/`bucketOneDay`）、项目范围谓词（`eligibleForProject`）和
-  标签排名（排序 → 截断 → `distinct`）没有一处碰数据库句柄、记录 Map 或文件系统——它们
-  只吃行、只回数字。这些搬走后两个后端（sqlite 与 scan）调同一份投影，而不是各自留一份
-  分桶规则；这正是索引模块存在的理由（两个后端不能各说各话）从"注释里承诺"变成"代码上
-  不可能"。
+- **Overview charts' pure projection is extracted from `index-db.js` into
+  `lib/index-stats.js`.** The index module is the repository's largest file (2879 lines),
+  and its day arithmetic (`shiftDay`/`localDayOfMicros`/`normalizeDay`), activity window
+  and bucketing (`activityWindow`/`bucketOneDay`), project-scope predicate
+  (`eligibleForProject`) and tag ranking (sort → truncate → `distinct`) touch no database
+  handle, record Map or filesystem — they only take rows and return numbers. After
+  moving, both backends (sqlite and scan) call the same projection instead of each keeping
+  its own bucketing rules; this is the index module's raison d'être (the two backends must
+  not tell different stories), changed from "promised in a comment" to "impossible in
+  code".
 
-  新模块落在 L1 而不是 L0，唯一原因是活动窗口需要 `note-health.js`（L0）的今日本地日期；
-  它不导入任何后端或文件系统。层表与预算同步各加一行，理由写在那两处，因为仓库存量文件
-  的预算必须逐条论证而不是默默抬高。`index-db.js` 2879 → 2750 行。
+  The new module sits at L1 rather than L0 for one reason only: the activity window needs
+  today's local date from `note-health.js` (L0); it imports no backend or filesystem. The
+  layer table and budget each gain a line in sync, with the reason written in both places,
+  because the repository's existing-file budgets must be argued item by item rather than
+  quietly raised. `index-db.js` goes 2879 → 2750 lines.
 
 ### Removed
 
-- **四个零引用导出与十九行无人按名导入的再导出。** `CURATION_FINDING_KINDS`（唯一引用是
-  声明本身，codec 的码表靠扫 emitter 字面量、不读它）、`pointerLine`（v0.4 已改聚合行，
-  解析端只读不写）、`RECALL_OUTCOMES`（只被一处注释提到，且与 `diagnostic-codec.js` 的
-  真实词域已漂移——codec 多一个 `search-failed`）、`HOT_DELIVERY_SCHEMA`（与
-  `delivery-state.js` 的 `DELIVERY_SCHEMA` 重复且两者都无人引用）。
+- **Four unreferenced exports and nineteen lines of re-exports that nothing imports by
+  name.** `CURATION_FINDING_KINDS` (its only reference is the declaration itself; the
+  codec's table is built by scanning emitter literals and does not read it), `pointerLine`
+  (v0.4 already changed to aggregate lines; the parser side only reads, never writes),
+  `RECALL_OUTCOMES` (mentioned only in one comment and already drifted from
+  `diagnostic-codec.js`'s real vocabulary — the codec has one extra `search-failed`),
+  `HOT_DELIVERY_SCHEMA` (duplicates `delivery-state.js`'s `DELIVERY_SCHEMA`, and neither
+  is referenced).
 
-- **八份逐字节相同的 `lstatOrNull` 合成一份。** 收进 `lib/fs-atomic.js`（本就是 L0 且被
-  11 个模块导入的叶子），七个模块改指它。`lib/paths.js` 保留自己的副本并在注释里写明
-  理由：它也是 L0 叶子且被二十个模块导入，叶子不能横向指另一个叶子——那份注释就是
-  这条规则的记录，第三份会被层规则直接拒绝。
+- **Eight byte-identical copies of `lstatOrNull` become one.** It moves into
+  `lib/fs-atomic.js` (already an L0 leaf imported by 11 modules), and seven modules point
+  to it. `lib/paths.js` keeps its own copy and states the reason in a comment: it is also
+  an L0 leaf imported by twenty modules, and a leaf cannot point sideways at another leaf
+  — that comment is the record of this rule, and a third copy would be rejected outright
+  by the layer rules.
 
 ### Fixed
 
-- **标签频率图在三处把名字丢掉了**（用户截图报告）。用这个 vault 自己的 24 个标签
-  （43 次 · 27 个不同）把真实组件渲染出来量，三处缺陷各自独立、且都能复现：
+- **The Tag frequency chart dropped names in three places** (reported by the user with
+  screenshots). Using this vault's own 24 tags (43 occurrences · 27 distinct) to render and
+  measure the real component, the three defects were independent and all reproducible:
 
-  1. **最大的那块印了个光秃秃的「8」。** 判定用的是固定的 292 单位坐标系，而图上那块
-     实际有 211px 宽——够放名字，但判定说不够，于是它就是 `is-minor`。读者看到的是
-     一个没有标签的数字。
-  2. **八块的标题被压成 2.5–8.1px 高**（正常一行是 14.8px）。旧的
-     `TREEMAP_MIN_NAME_HEIGHT = 26` 只量了**一行**，而一块要同时放名字和次数需要 41px；
-     26–40px 高的块于是把名字印进了装不下的盒子，得到撕碎的字符——比「只有数字」更糟，
-     因为名字和数字都不完整。
-  3. **图在宽面板里不再像 treemap。** 瓦片用百分比定位，宽度随面板缩放、高度不变，于是
-     平均宽高比从 292px 的 1.78 涨到 590px 的 3.59。
+  1. **The largest block printed a bare "8".** The decision used a fixed 292-unit
+     coordinate system, while that block was actually 211px wide — enough for the name, but
+     the decision said it was not, so it was `is-minor`. The reader saw a number with no
+     label.
+  2. **The titles of eight blocks were squeezed to 2.5–8.1px high** (a normal line is
+     14.8px). The old `TREEMAP_MIN_NAME_HEIGHT = 26` measured only **one line**, while a
+     block holding both name and count needs 41px; blocks 26–40px high therefore printed
+     the name into a box that could not hold it, producing shredded characters — worse than
+     "numbers only", because both the name and the number were incomplete.
+  3. **The chart no longer looked like a treemap in a wide panel.** Tiles were positioned
+     in percentages, so width scaled with the panel while height stayed fixed, and the
+     average aspect ratio rose from 1.78 at 292px to 3.59 at 590px.
 
-  改法：布局改在**实测像素空间**里跑（瓦片盒就是读者看到的盒），高度由同一宽度推导
-  （`0.55 × 宽`，钳在 148–300px），两行阈值改成实测的 41px，名字宽度改成**按字符类**
-  预测（CJK 恰好 11px/字，小写均值 6.3、大写 7.8、数字 6.8、标点 5.5），四个数都取在实测
-  均值**之上**：高估只会让一块退成「只印次数」（数字仍然准确），低估才会印出被截断的名字。
-  旧模型按每字固定 6.4px 算，把每个中文词低估 72%（「可视化」预测 29.2px、实测 33.0）。
+  The fix: the layout now runs in **measured pixel space** (the tile box is the box the
+  reader sees), height is derived from the same width (`0.55 × 宽`, clamped to 148–300px),
+  the two-line threshold becomes the measured 41px, and name width is predicted **by
+  character class** (CJK exactly 11px/char, lowercase mean 6.3, uppercase 7.8, digits 6.8,
+  punctuation 5.5); all four numbers sit **above** the measured mean: overestimation only
+  demotes a block to "count only" (the number is still accurate), while underestimation is
+  what prints a truncated name. The old model used a flat 6.4px per character and
+  under-estimated every Chinese word by 72% ("可视化" predicted 29.2px, measured 33.0).
 
-  验证：对 292/375/480/590/659 五个宽度，从真实组件里把每块发出的
-  `left/top/width/height` 读出来复核——面积和恰好等于图面积（填充率 100.0%，无重叠），
-  **零**块「够宽却被降级为只有次数」，也**零**块「印了名字却装不下」。有名字的块数随
-  宽度上升：292px 3/24、375px 8/24、590px 17/24、659px 18/24。
-  `test/panel-ui.test.js` 新增三例分别钉住这三条不变量，全量 53/53。
+  Verification: at the five widths 292/375/480/590/659, every block's emitted
+  `left/top/width/height` was read out of the real component and rechecked — the areas
+  sum to exactly the chart area (fill rate 100.0%, no overlap), **zero** blocks were "wide
+  enough but demoted to count only", and **zero** blocks "printed a name that did not
+  fit". The number of named blocks rises with width: 292px 3/24, 375px 8/24, 590px 17/24,
+  659px 18/24. `test/panel-ui.test.js` gains three cases pinning these three invariants,
+  53/53 in total.
 
-- **图谱 worker 的重建检查在本机从未真正跑过。** `scripts/build-graph-worker.mjs` 假设
-  `node_modules/<name>/` 是扁平布局，而 pnpm 把三个 d3 依赖放在
-  `node_modules/.pnpm/d3-force@…/node_modules/`，于是 `--check` 以 ENOENT 失败、测试
-  以"依赖未安装"永久跳过——发布资产与上游分发的等价保证实际上一直没有被校验。现在按
-  Node 自己的解析方式定位（从 d3-force 的**已解析**目录起锚，因为 hoisted 的
-  `node_modules/d3-force` 是符号链接、它的词法邻居不是它的依赖），并避开 `exports` 里
-  没有的 `./package.json` 子路径。测试里的 skip 探针同步改成真实解析，那一例从
-  "skipped" 变成真的会失败。
+- **The graph worker's rebuild check had never actually run on this machine.**
+  `scripts/build-graph-worker.mjs` assumed a flat `node_modules/<name>/` layout, while pnpm
+  puts the three d3 dependencies under
+  `node_modules/.pnpm/d3-force@…/node_modules/`, so `--check` failed with ENOENT and the test
+  was permanently skipped as "dependencies not installed" — the guarantee that release
+  assets match the upstream distribution had in fact never been checked. Now it resolves
+  the way Node itself does (anchored at d3-force's **resolved** directory, because the
+  hoisted `node_modules/d3-force` is a symlink and its lexical neighbor is not its
+  dependency) and avoids the `./package.json` subpath, which is absent from `exports`. The
+  test's skip probe now uses the same real resolution, so that case goes from "skipped" to
+  actually failing.
 
 ## 0.4.2 — 2026-10-29
 
@@ -1299,7 +1638,7 @@ release artifact. The versioning policy is in the README, under Development.
   padding, a 16px glyph and a 44px hit area; the pre-fix row measured 66×32 with the -8px
   overlap, a 38px strip, 132px max width and a 15px glyph.
 
-- **概览 构成 is a Sankey built from real joint type×status counts.** `index.stats()` now
+- **The Overview's Composition chart is a Sankey built from real joint type×status counts.** `index.stats()` now
   carries `flow` — one row per non-zero type×status pair (`n DESC, type ASC, status
   ASC`, the same `untyped` normalization as the two margins) — from both backends: one
   scoped GROUP BY on SQLite and a nested count in the scan backend's existing
@@ -1323,7 +1662,7 @@ release artifact. The versioning policy is in the README, under Development.
   Verified: `test/index-stats.test.js` 26/26 on both backends, `test/panel-ui.test.js`
   49/49 (hand-written geometry, label-leader association, responsive width, truncation,
   margin-mismatch and fallback branches), `test/panel-route.test.js` 28/28 (trim order
-  and the 16 KB ceiling), and the 概览 capture at 320/375/659px in light and dark:
+  and the 16 KB ceiling), and the Overview capture at 320/375/659px in light and dark:
   514/514 checks. Seeded at each viewport's real content width (292/347/631) the svg
   renders 1:1 in both axes — viewBox `0 0 W 200`, height 200 at every width, 11px type,
   the right band at W−88/W−76/W−78/W−40, nothing outside the viewport — while node
@@ -1343,10 +1682,10 @@ release artifact. The versioning policy is in the README, under Development.
   1. **The heat map dropped real days.** An 84-day window spans 13 partial columns
      unless it starts on a Sunday, and `slice(-12)` discarded the head column — real
      data, not padding. Measured: 84 events rendered as 82 cells, so this chart
-     printed 合计 82 beside a flow block reading 净增 84. The grid now draws every day
+     printed a total of 82 beside a flow block reading a net increase of 84. The grid now draws every day
      of the window (column count follows the calendar), the meta names the window
-     (`近 N 周（84 天）· … · 合计 M 条`), and a test asserts 合计 equals the series sum.
-  2. **"另有 N 个标签" counted occurrences as tags.** Measured: "另有 4 个标签" where
+     (`近 N 周（84 天）· … · 合计 M 条`), and a test asserts the total equals the series sum.
+  2. **"N other tags" counted occurrences as tags.** Measured: "4 other tags" where
      two tags existed. `tagFrequencies` now also returns `distinct`, and the remainder
      is `distinct − shown`; the old test computed its expectation with the same wrong
      formula, so it encoded the bug — it now uses ten tags of five occurrences each.
@@ -1356,18 +1695,18 @@ release artifact. The versioning policy is in the README, under Development.
      notice visible: false. The view now reports only, shows the notice immediately,
      and carries it into the single shell-driven run — asserted as two requests with
      the notice still on screen.
-  4. **The composition bar's "3-段上限" did not exist.** It emitted one segment per
+  4. **The composition bar's "3-segment cap" did not exist.** It emitted one segment per
      type and aliased the seventh back to the first colour; its guard passed only
      because the fixture had exactly three types. The track now carries three real
-     segments (two named types plus 其他) with three distinct tints, the legend still
+     segments (two named types plus Other) with three distinct tints, the legend still
      lists every type, and the test uses seven types and asserts distinct colours.
   5. **The heat map's `<title>` was inert.** `<title>` inside a body-level `<span>`
      produces no tooltip, and it carried no date. Each cell now exposes
      `title`/`aria-label`/`sr` text with date and value, and still takes no `tabIndex`.
-  6. **`onClose` was passed and never used, and `limit` had two owners.** "显示更多"
+  6. **`onClose` was passed and never used, and `limit` had two owners.** "Show more"
      ran with 50 while the shell kept 25, so a retry on that page silently dropped to
      25 rows. `onLimit` now moves the page size in the shell's one search object, and
-     `onClose` is honoured by a 返回 action in the results head.
+     `onClose` is honoured by a Back action in the results head.
   7. **Spec/plan corrected where they contradicted the shipped code** (heat-map column
      count, cell reading mechanism, segment cap, `distinct`, and the real `SearchView`
      signature) — recorded as a revision entry in §8 rather than silently rewritten.
@@ -1443,7 +1782,7 @@ release artifact. The versioning policy is in the README, under Development.
   `.superpowers/sdd/2026-10-29-memory-panel-charts/review2.md` and `review3.md`.
   1. **The new flow-bar title named a week the bar did not cover.** The bars were trailing
      seven-day chunks counted back from the window end, labelled with the ISO week of their
-     first day: the fixture's first bar covered 2026-08-07..13 but printed "32 周" while four
+     first day: the fixture's first bar covered 2026-08-07..13 but printed "week 32" while four
      of its seven days are ISO week 33. The bars are now Sunday-first calendar weeks — the
      same buckets the heat map draws — so `WW 周` is the bar's own week. The numbering is
      defined (week 1 is the Sun–Sat week containing 1 January; 52 or 53 weeks a year) and
@@ -1464,7 +1803,7 @@ release artifact. The versioning policy is in the README, under Development.
   "before" figure was the pre-first-wave commit, and 1292 rounds to 1300 by the rule — the
   1350 ceiling is kept deliberately, not re-derived); a stale `heatmap()` header that still
   described fixed 6px cells; no automated coverage for the two round-1 callbacks (`onClose`'s
-  返回 and `onLimit`'s 显示更多 now have behavioural tests); a floor test that hard-coded the
+  Back and `onLimit`'s Show more now have behavioural tests); a floor test that hard-coded the
   padding its bound was derived from (it now reads the `.mem-view` rule); a claim — "every fix
   has a test that fails on the old code" — that was false for the comment-only and
   measurement items (corrected above); the round-1/round-2 wording about what was still open;
@@ -1505,7 +1844,7 @@ release artifact. The versioning policy is in the README, under Development.
 
 ### Added
 
-- **概览 now opens on five charts instead of paragraphs: a 12-week activity heat
+- **Overview now opens on five charts instead of paragraphs: a 12-week activity heat
   map, new-vs-updated flow bars, the tag ranking, the composition bar and a KPI
   sparkline.** The round's premise was that a reader wants the shape of the memory
   before the sentences, so the charts sit directly under the KPI band and each one
@@ -1513,7 +1852,7 @@ release artifact. The versioning policy is in the README, under Development.
   area — hue and area are the least precise visual channels. The heat map is a single
   12×7 calendar (`role="img"`, no focusable cell: a 6px square is far below the 24px
   focus-target floor, so a tabbable grid would be a keyboard path nobody can use; the
-  numbers live in 「近 12 周 · 本周 N 天有更新 · 合计 M 条」). The flow bars put
+  numbers live in "Last 12 weeks · N active days this week · M entries total"). The flow bars put
   created above and updated below one shared zero line, normalised to the larger
   side, and there is deliberately **no** archived/superseded series: `superseded` is
   a current status snapshot and nothing records the day a note reached it, so drawing
@@ -1521,7 +1860,7 @@ release artifact. The versioning policy is in the README, under Development.
   most eight tags with a real remainder line, the composition bar keeps its
   three-segment cap and folds the status distribution into one line at the legend's
   tail instead of a second chip row (`statusStamps` is retired), and the KPI band's
-  记忆条目 cell gains a sparkline over the **cumulative** `created` series — never
+  Memories cell gains a sparkline over the **cumulative** `created` series — never
   `created − updated`, because those are different events and their difference has no
   meaning. A payload without `activity`/`tags` draws no chart at all rather than an
   empty grid. `lib/memory-panel.js`'s budget rises 1650 → 1900 for the 1861 measured
@@ -1532,7 +1871,7 @@ release artifact. The versioning policy is in the README, under Development.
   content width, so it is now a real 12-column grid whose cells scale to the panel;
   the sparkline overlapped the 128 it annotates, so it is its own row under the value;
   `mem-block` had no layout rule, so the section margins collapsed and left a dead
-  gap between 新建与更新 and 标签频率; and `accepted` was missing from
+  gap between Created & updated and Tag frequency; and `accepted` was missing from
   `STATUS_LABELS`, so the status line read "accepted 18" in mixed script.
 
   Verified: `node test/panel-ui.test.js` 31 pass (six new chart cases covering the
@@ -1544,7 +1883,7 @@ release artifact. The versioning policy is in the README, under Development.
   light theme in the running host, and the charts against a real vault — the capture
   uses a fixed fixture.
 
-- **`overview` now carries the two aggregates the 概览 charts are drawn from:
+- **`overview` now carries the two aggregates the Overview charts are drawn from:
   an 84-day daily `activity` series and a twelve-row `tags` ranking.** Both are
   implemented twice — once over SQLite and once over the in-memory scan records —
   and compared field-by-field across the two backends, so a degraded index cannot
@@ -1557,10 +1896,10 @@ release artifact. The versioning policy is in the README, under Development.
   status snapshot and nothing records the day a note reached it, so drawing it as
   a dated flow would invent a transition the data cannot prove.
   `tagFrequencies` returns `{items, total}`, where `total` is every occurrence in
-  scope so the panel can say "另有 N 个" without a second read. `overview`
+  scope so the panel can say "N more" without a second read. `overview`
   feature-detects both readers and answers `null` for a missing or failing one, so
   a browser asset and a host plugin upgraded at different times degrade to "no
-  chart" instead of failing the whole 概览 read; the unbound value keeps its
+  chart" instead of failing the whole Overview read; the unbound value keeps its
   pre-chart shape exactly. `shrink()` follows the design's seven-stage order — tags,
   byType, byStatus, the activity window (cut to four weeks with `from` moving and
   all three arrays in step), hot sections, recent, and finally the digest card — so
@@ -1579,8 +1918,8 @@ release artifact. The versioning policy is in the README, under Development.
 ### Changed
 
 - **The duplicated page title and the retired search jump are gone, and the heat map
-  is centred.** Composed, the tab already names the page, so a "概览" or "健康"
-  headline directly under it said the same word twice; the "去检索" action pointed at
+  is centred.** Composed, the tab already names the page, so an "Overview" or "Health"
+  headline directly under it said the same word twice; the "Go to search" action pointed at
   a box that is now permanently one row above the body. Both are kept for the
   standalone mount (no shell, so no tabs and no box, where the heading is the only
   orientation there is). The activity heat map is capped at 262px and centred in its
@@ -1606,7 +1945,7 @@ release artifact. The versioning policy is in the README, under Development.
   shell and views. Not verified: the same capture at 320px was not retaken after the
   rhythm change.
 
-- **The top bar is now the tab strip itself, and 检索 is a results page rather than
+- **The top bar is now the tab strip itself, and Search is a results page rather than
   a page with its own search box.** The dedicated header — project name, vault line,
   binding stamp — repeated what the host's own sidebar already shows, and a panel
   that is a tab strip over a body should open on its tabs. What survives is the one
@@ -1625,17 +1964,17 @@ release artifact. The versioning policy is in the README, under Development.
   `searchIcon`, `clearIcon`, the `svg` helper, `searchPlaceholder`, `searchSubmit`
   and the internal `query/scope/type/status/limit` state, which the shell would
   otherwise have shadowed. Also fixed: `health` now returns `project`, the identity
-  `overview` already carried — without it the masthead relabelled itself "项目记忆"
-  as soon as the user opened 健康, since it reads the project from whichever view
+  `overview` already carried — without it the masthead relabelled itself "Project memory"
+  as soon as the user opened Health, since it reads the project from whichever view
   reported last. Verified: `node test/panel-client.test.js` 16 pass, `node
   test/panel-ui.test.js` 25 pass, `node test/memory-panel-behavior.test.js` 4 pass,
   `node test/panel-route.test.js` 26 pass, `node test/panel-assets.test.js` 7 pass,
   `node test/architecture.test.js` 8 pass, eslint, prettier and `tsc --noEmit`
   clean. Not verified: the 320/375px visual pass — no browser drove this tree yet.
 
-- **The memory panel's tab strip has three folder-form tabs and no longer has a 检索
-  page; searching moves to a persistent shell-level box.** The 检索 tab is gone, so
-  `MEMORY_VIEWS` is exactly 概览 / 图谱 / 健康, and `.mem-tabs` is a flex row instead
+- **The memory panel's tab strip has three folder-form tabs and no longer has a Search
+  page; searching moves to a persistent shell-level box.** The Search tab is gone, so
+  `MEMORY_VIEWS` is exactly Overview / Graph / Health, and `.mem-tabs` is a flex row instead
   of a four-column grid: adjacent leaves overlap by 8px, the active leaf paints
   `--dsw-alias-bg-base` with `margin-bottom:-1px` and a matching
   `border-bottom-color` so it merges into the content surface, and the strip's top
@@ -1646,7 +1985,7 @@ release artifact. The versioning policy is in the README, under Development.
   onClose` — while Esc, the clear button, or any tab leaves that mode. The search
   field's own `role="search"` form lives in the shell, the field keeps its text in
   search mode, and an empty query is not a search (no request, no mode change).
-  `polling` covers 概览 and 健康 only, since the results page owns its own runs.
+  `polling` covers Overview and Health only, since the results page owns its own runs.
   `lib/client.js`'s budget rises 1100 → 1250 for the 1182 measured lines (measured
   plus 30 rounded up) and the reasoned comment. Verified: `node
   test/panel-client.test.js` (16 pass), `node test/architecture.test.js` and
@@ -1707,20 +2046,20 @@ static and rendered-tree contracts are what the gate proves.
 - **The memory panel shell now has a modern host-native design system.** The sidebar opens with a
   compact masthead whose refresh is an icon button and a Chrome-style tab strip — one icon per tab,
   no `01`–`04` ordinals — above a single mounted tabpanel, so every tab's `aria-controls` points at
-  a panel that exists and the 图谱/检索 tabs no longer show a permanently inert freshness clock.
+  a panel that exists and the Graph/Search tabs no longer show a permanently inert freshness clock.
   The one injected `<style>` sheet is token-only (no hex/rgb/hsl, no `font-family`, no gradients,
   radii ≤16px, shadows only `--dsw-shadow-lv1`/`--dsw-shadow-lv3`) and carries the whole class
-  contract the redesigned 概览/检索/健康 views build on; the graph body is untouched.
-- **概览/检索/健康 now wear the modern view markup.** 概览 opens with KPI cells that jump (待处理
-  to 健康, the rest to 检索) above one stacked composition bar + legend and a quiet status-chip row;
+  contract the redesigned Overview/Search/Health views build on; the graph body is untouched.
+- **Overview/Search/Health now wear the modern view markup.** Overview opens with KPI cells that jump (Pending
+  to Health, the rest to Search) above one stacked composition bar + legend and a quiet status-chip row;
   the numbered recent index is retired for a type dot and a `type · relative time` line, and the
-  health summary is a passive band with one `全部 →` action. 検索 gets a raised search field with a
-  clear control, named filter groups (类型/状态/范围), ordinal-free result rows with type/status
+  health summary is a passive band with one `All →` action. Search gets a raised search field with a
+  clear control, named filter groups (Type/Status/Scope), ordinal-free result rows with type/status
   chips, a path breadcrumb and the query marked inside the two-line snippet, and a footer that says
-  `共 N 条` only for a complete page (`已显示 N 条` while 显示更多 is offered); its head meta claims
-  `本地记忆索引` instead of a static FTS5. 健康 opens with a 2×2 summary band, then banded sections —
+  `N entries in total` only for a complete page (`Showing N` while Show more is offered); its head meta claims
+  `Local memory index` instead of a static FTS5. Health opens with a 2×2 summary band, then banded sections —
   index facts with a state pill, the queue with the same preview/confirm retry, the 6px hot-layer
-  meter, today's digest, and a `诊断记录` timeline replacing the mislabelled `最近的决策` — and the
+  meter, today's digest, and a `Diagnostics` timeline replacing the mislabelled `Recent decisions` — and the
   confirm sheet now restores focus to the control that opened it and keeps its Tab trap on the
   dialog while both actions are busy. No payload, action or backend change; the graph body and the
   three mutation capabilities are unchanged.
@@ -1732,15 +2071,15 @@ static and rendered-tree contracts are what the gate proves.
 
 ### Fixed
 
-- **检索 now has one status source.** The idle sentence was owned twice — a `notice` state and an
+- **Search now has one status source.** The idle sentence was owned twice — a `notice` state and an
   always-on trailing meta — so a filter click with an empty query printed it twice, and the class
-  of duplicate statuses could not be fixed by deleting one line. Every 检索 status (idle, loading,
+  of duplicate statuses could not be fixed by deleting one line. Every Search status (idle, loading,
   empty, notice, error) is now derived once and rendered by one `mem-status` region; a filter chip
   with an empty query sends no request and returns focus to the search field. The same change
-  removes the second loading owner in 概览/健康 (the skeleton announces a first read; the status
+  removes the second loading owner in Overview/Health (the skeleton announces a first read; the status
   line only a refresh), makes the unbound→all scope notice visible instead of being wiped by its
-  own retry, and passes the real last-read time so a stale search error never says `上次更新 —`.
-  The masthead refresh now also reaches the 概览 poll, which previously dropped the shell's
+  own retry, and passes the real last-read time so a stale search error never says `Last updated —`.
+  The masthead refresh now also reaches the Overview poll, which previously dropped the shell's
   `refreshKey`.
 - **The graph-activity test no longer depends on Fetch-allowed ports.** The case posted to its own
   loopback server with `fetch()`; Node's Fetch refuses the Fetch-spec bad ports (10080 among them)
@@ -1762,7 +2101,7 @@ static and rendered-tree contracts are what the gate proves.
   step for `chore(release):` commits, mirroring the exemption the `release` workflow already had;
   every other gate still runs and pull-request events are unaffected.
 - **The final review pass fixed the search field's focus ring and its duplicate clear
-  affordance.** The 検索 input no longer suppresses the global `:focus-visible` ring, Chromium's
+  affordance.** The Search input no longer suppresses the global `:focus-visible` ring, Chromium's
   own `::-webkit-search-cancel-button` is hidden so only the panel's clear control renders, the
   passive health-summary cells stopped showing a pointer cursor and hover lift, the 11px metadata
   lines sit on the CJK line-height floor, and the sheet's 44px action height is re-pinned in
@@ -1823,9 +2162,9 @@ static and rendered-tree contracts are what the gate proves.
   hot-view completeness, so any project with more than five conventions got a
   held snapshot and a redundant full-hot-layer re-injection on the next change.
   `truncated` now measures the units the sections carry again; the preview cut
-  stays visible in `coverage`, the 记忆覆盖 note and the footer, and a
+  stays visible in `coverage`, the memory coverage note and the footer, and a
   regression test pins the contract.
-- **The panel's 全部 (clear-filter) chip was a silent no-op.** The search view
+- **The panel's All (clear-filter) chip was a silent no-op.** The search view
   merged request options with `??`, so the chip's explicit `type: null` /
   `status: null` fell back to the current value: once a filter was set it could
   never be cleared. The merge now distinguishes a passed key from an absent one.
@@ -1848,7 +2187,7 @@ static and rendered-tree contracts are what the gate proves.
   refused.
 - **The panel's `hasMore` with a status filter no longer over-reports.** A full
   index page with zero rows matching the filter claimed "more" from
-  `candidatesScored`, but 显示更多 would re-request the same page and yield
+  `candidatesScored`, but Show more would re-request the same page and yield
   nothing; with a filter active, only rows the filter kept beyond the visible
   window prove more. The hooks' coverage diagnostic now reuses the footer's
   `coverageFooterField`, so the event and the injected text name the same cut
@@ -1879,12 +2218,12 @@ static and rendered-tree contracts are what the gate proves.
   2,000-line MOC now builds in about 23 ms (was about 81 s when every note was read
   for its status), because the statuses come from one batched
   `index.statusesForPaths` call.
-- **A read-only 记忆 panel in the DSH sidebar.** The tab id stays
-  `obsidian-mem:graph`; the title becomes 记忆 and the panel adds 概览/图谱/检索/健康
-  views. 概览 shows the project, note/link/orphan/pending counts, type composition
-  and recent changes; 检索 uses the local index and shows excerpts; 健康 shows
+- **A read-only Memory panel in the DSH sidebar.** The tab id stays
+  `obsidian-mem:graph`; the title becomes Memory and the panel adds Overview/Graph/Search/Health
+  views. Overview shows the project, note/link/orphan/pending counts, type composition
+  and recent changes; Search uses the local index and shows excerpts; Health shows
   index, queue, hot and diagnostics cards. The graph is unchanged except for a
-  `显示 X / 共 Y` truncation notice. The panel's only endpoint is a read-only
+  `Showing X of Y` truncation notice. The panel's only endpoint is a read-only
   `POST /obsidian-mem/panel` behind the same loopback/same-origin fence and a
   4 KB body cap; it never exposes a write action or the cross-project registry.
   One route-served browser module (`lib/memory-panel.js`, 799 lines) is imported
@@ -1920,7 +2259,7 @@ static and rendered-tree contracts are what the gate proves.
   one pointer per entry; each affected zone gets one
   `- 已归档 N 条 → [[…/hot-archive]]` line, and `foldPointers` migrates legacy
   per-entry pointers. `compactHot` now evaluates the post-aggregate text and can
-  free short 进行中 entries: the 104-entry fixture at 8,983/9,000 cp is refused
+  free short `进行中` entries: the 104-entry fixture at 8,983/9,000 cp is refused
   before the pass and succeeds after it, with every moved payload preserved once in
   the archive and no pointer ever archived.
 - **A reusable development workflow.** `WORKFLOW.md` composes the Superpowers
@@ -1954,7 +2293,7 @@ static and rendered-tree contracts are what the gate proves.
   acknowledged sessions behind
   `dataRoot/cursors/<vaultHash>/<projectId>/conventions.json` (8 KiB, CAS
   advance), so a long MOC is not the same five forever.
-- **Three confirmed panel maintenance operations.** The 记忆 panel can now run
+- **Three confirmed panel maintenance operations.** The Memory panel can now run
   exactly `retry-job`, `compact-hot` and `refresh-digest`, each through a
   preview and a separate confirmation: a single-use 32-byte token, 60 s TTL,
   bound to session/project/operation/arguments/canonical fingerprint, at most 128
@@ -1981,11 +2320,11 @@ static and rendered-tree contracts are what the gate proves.
   quality is claimed. The shared tokenizer moved to the import-free
   `lib/index-text.js` leaf so the ranker can use it without a lateral edge on
   `search`.
-- **The 记忆 panel is now a vault ledger.** The sidebar tab keeps its id
-  `obsidian-mem:graph` and title 记忆 but is restyled as an editorial ledger: a
+- **The Memory panel is now a vault ledger.** The sidebar tab keeps its id
+  `obsidian-mem:graph` and title Memory but is restyled as an editorial ledger: a
   masthead with the project name in the serif display stack (Iowan Old Style,
   Palatino, Songti SC, serif), a binding stamp, vault/project metadata, the
-  last-read clock and refresh; ordinal tabs `01 概览 / 02 图谱 / 03 检索 / 04 健康`;
+  last-read clock and refresh; ordinal tabs `01 Overview / 02 Graph / 03 Search / 04 Health`;
   large tabular KPI numerals, a composition index, numbered recent rows, health
   stamps and thin meters in place of a card grid; a border-bottom search field
   with underlined filter groups and numbered rows; a newspaper-column digest. One
@@ -2030,7 +2369,7 @@ static and rendered-tree contracts are what the gate proves.
   reconstructed only the prefix that fit `briefBudgetChars`, so entries in the
   tail disappeared from `total`. Paging now enumerates the complete eligible view
   and verifies only the requested page; the brief still renders a verified prefix.
-- **The panel filter’s “全部” kept the previous type/status.** `options.type ?? type`
+- **The panel filter’s “All” kept the previous type/status.** `options.type ?? type`
   treated an explicit `null` as absent, so the request and the pressed state
   disagreed. The handlers now distinguish a missing option from an explicit null.
 - **Panel data outlived a session switch.** Overview/health and search could show
@@ -2056,7 +2395,7 @@ static and rendered-tree contracts are what the gate proves.
   provisional conventions, but prompt recall could still fire on one, a stored
   curation view could inject one, and the recent-decisions section could show one.
   All three now use the same predicate; a regression test covers each path.
-- **`compactHot` could not free short 进行中 entries.** A per-entry pointer line
+- **`compactHot` could not free short `进行中` entries.** A per-entry pointer line
   is about 100 code points and a short entry about 86, so `mustHelp` refused every
   batch and the recovery path was a no-op. Aggregate lines plus a post-fold shrink
   test make the pass free space; a refused write at the cap succeeds after it.
@@ -2064,7 +2403,7 @@ static and rendered-tree contracts are what the gate proves.
   `omitted N` but the model could not name the omitted items. The coverage note,
   the returned coverage object and the paging call close that gap.
 - **The graph's truncation was silent.** The route already returned
-  `truncated`/`total`; the view now renders `仅显示前 X / 共 Y`.
+  `truncated`/`total`; the view now renders `Showing only the first X of Y`.
 - **An unreachable `autoApply` config guard was removed.** `validateConfig`
   refuses unknown keys, so `config.autoApply !== false` could never be false; the
   curation enqueue now depends only on the worker seam. The audit's other
@@ -2088,7 +2427,7 @@ static and rendered-tree contracts are what the gate proves.
   every required asset present`. `git diff --check` exited 0.
 - **Mounted browser evidence (v0.4).** An isolated native DSH host (validation
   profile, separate `DSH_HOME`, synthetic repo + vault under `/tmp`) mounted the
-  redesigned 记忆 tab against a bound project: the ledger rendered its counts
+  redesigned Memory tab against a bound project: the ledger rendered its counts
   (515 notes / 8 links / 512 orphans / 0 pending), the masthead project name
   computed to the serif stack, the ordinal tablist switched all four views, the
   graph tab kept its canvas, and the panel had no horizontal overflow at
@@ -2152,7 +2491,7 @@ static and rendered-tree contracts are what the gate proves.
   check on an isolated native DSH host before the repair wave: all four views
   mounted, the 500-node truncation notice rendered, keyboard Home and the live
   region resolved, and the 375/768 viewports did not overflow. That run also
-  reproduced the 全部 filter failure and found the digest card absent; both are
+  reproduced the All filter failure and found the digest card absent; both are
   fixed in this tree, but the mounted browser check was not re-run afterward.
   A read-only project snapshot measured the base 0b3cbae brief at 2,135/6,000
   cp, recent 5/5, conventions 176/176 exact through 26 pages, and a 156.7 ms
@@ -2175,19 +2514,19 @@ static and rendered-tree contracts are what the gate proves.
   `_meta/hot.md` treated a *pointer line* — the `- [hot-…] 已归档 → [[…]]` trace an
   archived entry leaves behind — as an entry eligible for archiving, because a
   pointer matches `HOT_ENTRY_PATTERN` exactly as an entry does. Replacing a pointer
-  with an identical pointer frees nothing, so a 已完成 zone holding only pointers
+  with an identical pointer frees nothing, so a `已完成` zone holding only pointers
   turned every later write into `hot-over-capacity`, and the batch that "moved"
   them was rendered into `Docs/hot-archive.md`: that is how one id came to appear
   eight times in the archive note, seven of them the note filing its own output.
   Pointer lines are now inert candidates, the archive append is idempotent per hot
   id and never files a pointer, and a refusal states every zone's characters,
   entry and pointer counts plus the route out, instead of claiming that no complete
-  已完成 entry can be archived. Reported with a reproduction in
+  `已完成` entry can be archived. Reported with a reproduction in
   `docs/issue-hot-zone-deadlock-2026-10-12.md`.
-- A pointer line is never injected as a fact. The brief injects 强约束 and 进行中,
-  and a pointer carries the same `hot-` marker an entry does, so a 进行中 entry
+- A pointer line is never injected as a fact. The brief injects `强约束` and `进行中`,
+  and a pointer carries the same `hot-` marker an entry does, so a `进行中` entry
   drained by the recovery action below would otherwise have reached every session
-  prompt as "- [ ] 已归档 → [[…]]".
+  prompt as `- [ ] 已归档 → [[…]]`.
 - **A queued habit-curation job could wait for a clock that never advanced.**
   `enqueueHabitCuration` stamped its queue record with the real clock, while
   `runQueuePass` compares that stamp against the clock *the pass was handed*, so a
@@ -2213,10 +2552,10 @@ static and rendered-tree contracts are what the gate proves.
   names, with two operations. `status` reports the file against `hotCapacityChars`
   and `hotArchiveRatio` and, per zone, its characters, complete non-pointer
   entries, pointer lines and movable entries. `compact` runs in one transaction
-  with one receipt: it folds the 已完成 zone's pointer lines into a single summary
-  line that keeps every id, then drains the oldest movable entries — 已完成 first,
-  then 进行中, which only an explicit call may cross, because spec §6.1 restricts
-  *automatic* archival to 已完成. It never grows the file and never refuses for
+  with one receipt: it folds the `已完成` zone's pointer lines into a single summary
+  line that keeps every id, then drains the oldest movable entries — `已完成` first,
+  then `进行中`, which only an explicit call may cross, because spec §6.1 restricts
+  *automatic* archival to `已完成`. It never grows the file and never refuses for
   being over the cap; it reports what it could not free. A hand edit is not an
   alternative: `spliceBody` verifies the bytes it read, so any external change
   between read and write fails the transaction with `hash-mismatch`.
@@ -2225,9 +2564,9 @@ static and rendered-tree contracts are what the gate proves.
 
 - The three defects in `docs/issue-hot-zone-deadlock-2026-10-12.md` §2–§4 were
   reproduced against the shipped transaction engine and measured again after the
-  fix: a 已完成 zone of pointers refuses with the new message and writes nothing,
+  fix: a `已完成` zone of pointers refuses with the new message and writes nothing,
   no pointer line reaches `hot-archive.md`, and `compact` recovers the reported
-  shape (pointers folded, 进行中 drained, the refused write then landing). The
+  shape (pointers folded, `进行中` drained, the refused write then landing). The
   fixture is a `mkdtemp` vault, not the reporter's; their `hot.md` and
   `hot-archive.md` were never read or written here.
 - §5's third item is not a coupling and nothing was changed for it: `mem_log`
@@ -2429,19 +2768,19 @@ static and rendered-tree contracts are what the gate proves.
   them.** Reported by the user as the memory not accounting for their habits
   (framework, skills, habitual approach per problem class).
   - **The template is a questionnaire, not a blank page.** `_meta/user.md` (created
-    once by bootstrap, R21, and never rewritten) now carries 技术与框架偏好 /
-    常用技能与工具 / 惯用方法（按问题类型）/ 产出与沟通偏好 / 禁忌 with commented
+    once by bootstrap, R21, and never rewritten) now carries Technical and framework preferences /
+    Common skills and tools / Habitual methods (by problem type) / Output and communication preferences / Taboos with commented
     examples: the empty file it used to be collected nothing, because a user with no
     prompt writes no preferences. Every example is an HTML comment and
     `preferenceUnits` strips comments per line, so an untouched template injects
     **nothing** — asserted by reading the shipped template's bytes and requiring the
-    brief to carry no `用户习惯` section at all.
+    brief to carry no `User habits` section at all.
   - **Habits render under the user's own headings, and an empty group renders
-    neither.** The section was renamed from 可选偏好 to 用户习惯, and
+    neither.** The section was renamed from Optional preferences to User habits, and
     `preferenceUnits` now groups bullets under their `##`/`###` label, dropping a
     heading with no bullet under it — which is what keeps the five-section template
-    from injecting five empty labels. `- 先复现再二分` under 惯用方法 is not the same
-    fact as the same bullet under 禁忌, and the label is what carries that.
+    from injecting five empty labels. `- Reproduce first, then bisect` under Habitual methods is not the same
+    fact as the same bullet under Taboos, and the label is what carries that.
   - **The section now ranks above the recent list.** `SECTION_ORDER` places
     `preferences` directly after `conventions` and above `view`/`recent`: a declared
     habit is a standing rule every answer has to obey, while the recent list is

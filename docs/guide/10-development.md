@@ -1,160 +1,160 @@
-# 10 开发指南
+# 10 Development guide
 
-这页面向修改代码的人。
-内容包括目录、命令、测试、代码规则和发布。
+This page is for people who modify the code.
+It covers directories, commands, tests, code rules, and releases.
 
-## 目录地图
+## Directory map
 
-| 路径 | 内容 | 随包发布 |
+| Path | Contents | Shipped in the package |
 |---|---|---|
-| `lib/` | 插件代码，59 个 JS 模块 | 是 |
-| `client/` | 图谱 Worker 的消息契约（构建输入） | 否，生成物在 `lib/` |
-| `skills/obsidian-mem/` | 可移植的方法技能 | 是 |
-| `codex/` | Codex MCP 适配器与钩子 | 否 |
-| `test/` | `node --test` 测试 | 否 |
-| `scripts/` | 校验、构建、发布脚本 | 否 |
-| `docs/` | 本机维护文档与实测记录 | 否 |
-| `research/`、`scratch/` | 调研与临时产物 | 否 |
+| `lib/` | Plugin code, 59 JS modules | Yes |
+| `client/` | Message contract for the graph Worker (build input) | No, generated output is in `lib/` |
+| `skills/obsidian-mem/` | Portable method skill | Yes |
+| `codex/` | Codex MCP adapter and hooks | No |
+| `test/` | `node --test` tests | No |
+| `scripts/` | Validation, build, and release scripts | No |
+| `docs/` | Local maintenance documentation and measurement records | No |
+| `research/`, `scratch/` | Research and temporary artifacts | No |
 
-`docs/`、`research/`、`scratch/` 和 `AGENTS.md` 默认不进版本库。
-本套文档位于 `docs/guide/`，同样属于本机文档。
+`docs/`, `research/`, `scratch/`, and `AGENTS.md` are not in version control by default.
+This documentation set is in `docs/guide/` and is also local documentation.
 
-## 常用命令
+## Common commands
 
-| 时机 | 命令 | 作用 |
+| When | Command | Effect |
 |---|---|---|
-| 一次 | `npm ci` | 按 lockfile 安装依赖 |
-| 改完代码 | `npm test` | 跑完整测试套件 |
-| 提交前 | `npm run check:fast` | 只检查暂存区，约 1 秒 |
-| 推送前 | `npm run check` | 跑完整闸门 |
-| 发布前 | `npm run prepack` | 测试加包清单校验 |
-| 打包后 | `npm run pack:check` | 打出真实 tarball（打包归档）并检查 |
-| 可选 | `npm run hooks:install` | 安装 pre-commit 钩子 |
+| Once | `npm ci` | Install dependencies from the lockfile |
+| After code changes | `npm test` | Run the full test suite |
+| Before commit | `npm run check:fast` | Checks only the staged area, about 1 second |
+| Before push | `npm run check` | Run the complete gate |
+| Before release | `npm run prepack` | Tests plus package manifest validation |
+| After packing | `npm run pack:check` | Builds a real tarball (package archive) and checks it |
+| Optional | `npm run hooks:install` | Install the pre-commit hook |
 
-`npm run check` 依次执行：
+`npm run check` runs, in order:
 
 1. `eslint .`
 2. `prettier --check`
-3. `tsc --noEmit`（只检查登记过的文件）
-4. `npm test` 加 `verify-pack`
-5. 打出真实 tarball，检查归档内容
+3. `tsc --noEmit` (checks only registered files)
+4. `npm test` plus `verify-pack`
+5. Builds a real tarball and checks the archive contents
 
-CI 跑同一条命令。
-只存在于 CI 的检查，等于本地通过、推送失败。
+CI runs the same command.
+A check that exists only in CI means it passes locally and fails on push.
 
-## 测试隔离
+## Test isolation
 
-`npm test` 不是直接运行 `node --test`。
-`scripts/run-tests.mjs` 会：
+`npm test` is not a direct run of `node --test`.
+`scripts/run-tests.mjs` does this:
 
-1. 创建一次性目录。
-2. 把 `DSH_HOME` 指向这个目录。
-3. 运行 `node --test test/*.test.js`。
-4. 删除临时目录。
+1. Creates a temporary directory.
+2. Points `DSH_HOME` at this directory.
+3. Runs `node --test test/*.test.js`.
+4. Deletes the temporary directory.
 
-所以测试写不进真实的 `~/.dsh`。
-写新测试时仍要传显式临时 `dataRoot`，不要依赖默认值。
+So tests cannot write into the real `~/.dsh`.
+When writing new tests, still pass an explicit temporary `dataRoot`; do not rely on the default.
 
-绝不要把测试或手工探测指向：
+Never point tests or manual probes at:
 
-- 真实的 `~/Documents` vault
-- 真实 `$DSH_HOME/data/obsidian-mem/`
-- 任何你不想丢的笔记
+- The real `~/Documents` vault
+- The real `$DSH_HOME/data/obsidian-mem/`
+- Any note you do not want to lose
 
-需要临时目录时用 `mktemp -d`。
+Use `mktemp -d` when you need a temporary directory.
 
-## 代码规则
+## Code rules
 
-- 使用 ES modules 和 `node:` 前缀的内置模块。
-- 两个空格缩进，单引号，不写分号。
-- 导出函数写 JSDoc。
-- 注释解释“为什么”，不重复代码。
-- 运行时依赖只有两个：`schemastery` 和 `yaml`。
-- 开发依赖固定版本。
+- Use ES modules and built-in modules with the `node:` prefix.
+- Two-space indentation, single quotes, no semicolons.
+- Write JSDoc for exported functions.
+- Comments explain "why"; they do not repeat the code.
+- There are only two runtime dependencies: `schemastery` and `yaml`.
+- Development dependencies are pinned to exact versions.
 
-架构规则也是测试：
+Architecture rules are also tests:
 
-- 每个模块有层号。
-- 依赖只能向下。
-- 同层不能互相 import。
-- 每个文件有行数预算。
+- Every module has a layer number.
+- Dependencies may only point downward.
+- Modules in the same layer must not import each other.
+- Every file has a line-count budget.
 
-新增模块必须修改 `test/architecture.test.js`。
-这样做让“结构变化”成为一次显式决定。
+Adding a module requires changing `test/architecture.test.js`.
+Doing so makes a "structural change" an explicit decision.
 
-## 类型检查是棘轮（只收紧，不放松）
+## Type checking is a ratchet (tighten only, never loosen)
 
-`npm run types` 只检查 `tsconfig.json` 列出且带 `// @ts-check` 的文件。
-不在列表里的文件不被检查。
+`npm run types` checks only files listed in `tsconfig.json` and marked with `// @ts-check`.
+Files not in the list are not checked.
 
-`test/repo-hygiene.test.js` 保证两个列表一致。
-标记不能悄悄失效。
+`test/repo-hygiene.test.js` guarantees that the two lists agree.
+A marker cannot silently stop working.
 
-## 发布
+## Release
 
-本仓库不发布到 npm 注册表。
-一次发布等于一个 git tag 加一个 GitHub Release。
+This repository does not publish to the npm registry.
+A release is one git tag plus one GitHub Release.
 
-| 版本变化 | 时机 | 谁做 |
+| Version change | When | Who |
 |---|---|---|
-| 补丁号 | 每次 push 进 `main` | workflow 自动 |
-| 次版本号 | 值得标注的功能 | 人工，在 push 前 |
-| 主版本号 | 破坏性变更 | 人工，在 push 前 |
+| Patch | Every push into `main` | The workflow, automatically |
+| Minor | A feature worth marking | A person, before push |
+| Major | A breaking change | A person, before push |
 
-workflow 依次：
+The workflow does this in order:
 
-1. 在待发布提交上跑 `npm run check`。
-2. 询问远端这个版本是否已有 tag。
-3. 没有 tag：打 tag，发布，结束。
-4. 有 tag：检查 `## Unreleased`，移动条目，递增补丁号，同步清单，提交并发布。
+1. Runs `npm run check` on the commit to be released.
+2. Asks the remote whether a tag for this version already exists.
+3. No tag: create the tag, publish, and finish.
+4. Tag exists: check `## Unreleased`, move entries, increment the patch number, sync the manifest, commit, and publish.
 
-发布后 `## Unreleased` 为空。
-下一次改 `lib/` 时要主动添加条目，否则 push 会被拒绝。
+After release `## Unreleased` is empty.
+The next time you change `lib/`, add an entry on your own; otherwise the push is rejected.
 
-`prepack` 只校验，不构建。
-它不启动 Obsidian，不写 vault，不运行 `npm pack`。
+`prepack` only validates; it does not build.
+It does not start Obsidian, does not write to the vault, and does not run `npm pack`.
 
-## README 双语规则
+## README pair rule
 
-`README.md` 和 `README.zh.md` 权威对等。
-改一侧必须在同一次改动中改另一侧。
+`README.md` and `README.zh.md` are authoritatively equivalent.
+Both files are English now; a change on one side must be made on the other side in the same change.
 
-改完后更新哈希记录：
+After editing, update the hash record:
 
 ```sh
 git hash-object README.md README.zh.md
 ```
 
-把两个值写回 `README.i18n.yaml`。
-中文侧被链接的标题要加显式 `<a id="英文-slug"></a>`，让同一个锚点从两种语言都能到达。
+Write both values back to `README.i18n.yaml`.
+A heading linked from the other file needs an explicit `<a id="english-slug"></a>` so the same anchor is reachable from both files.
 
-## 修改宿主接缝前
+## Before changing a host seam
 
-涉及会话事件、`ctx.llm`、注入时机的改动，先读：
+For changes involving session events, `ctx.llm`, or injection timing, read first:
 
 ```text
 docs/p0-compatibility.md
 ```
 
-那里是实测的宿主事实。
-代码注释不是事实来源。
+That is the measured host fact.
+Code comments are not a source of truth.
 
-## 提交前检查
+## Pre-commit checks
 
 ```sh
 npm run check
 git diff --check
 ```
 
-第一条跑完整闸门。
-第二条检查空白损坏。
+The first runs the full gate.
+The second checks for whitespace damage.
 
-本地通过再提交。
-推送后 CI 会跑同一条命令。
+Commit only after it passes locally.
+CI runs the same command after a push.
 
-## 下一步
+## Next
 
-你已知道如何开发和发布。
-下一页看 Codex 适配器。
+You know how to develop and release.
+The next page covers the Codex adapter.
 
-下一页：[11 Codex 适配](11-codex.md)
+Next page: [11 Codex adapter](11-codex.md)

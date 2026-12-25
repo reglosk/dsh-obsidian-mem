@@ -147,7 +147,7 @@ const client = createRetrievalProvider({
   model: 'Qwen/Qwen3-Embedding-0.6B', dimensions: 1024,
   timeoutMs: 5000, rerank: false,
 })
-const out = await client.embed({ texts: ['混合检索怎么配置'], kind: 'query' })
+const out = await client.embed({ texts: ['How do I configure hybrid search?'], kind: 'query' })
 console.log(out.model, out.dimensions, out.vectors[0].length)
 "
 ```

@@ -182,7 +182,7 @@ const LAYERS = {
   // search (L3), which never imports this module.
   'hybrid-recall': 3,
   'index-db': 2,
-  // The pure halves of the 概览 aggregates: day arithmetic, the activity window
+  // The pure halves of the Overview aggregates: day arithmetic, the activity window
   // and bucketing, the project-scope predicate and the tag ranking. Extracted from
   // `index-db` (2) so the two backends call one projection instead of each keeping
   // a copy of the bucketing rule — the disagreement the index exists to prevent.
@@ -819,7 +819,8 @@ const PROD_JS_DIRS = ['lib', 'client', 'adapters', 'codex', 'antigravity']
 // Reserve 200 lines for shared context selection and cross-subject scheduling.
 // Reserve 300 lines for bounded session references, return cues and scoped verification.
 // Re-reading, disputed versions and local resolution of an earlier subject.
-const PROD_JS_BUDGET = 43000
+// Uplifted from 43000 -> 43100: translating runtime prose to English expanded string lines.
+const PROD_JS_BUDGET = 43100
 const ATOMIC_WRITE_ALLOWLIST = new Set([
   'lib/fs-atomic.js',
   'lib/private-state.js',

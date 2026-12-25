@@ -1,162 +1,162 @@
-# 06 存储布局
+# 06 Storage layout
 
-这页回答三个问题：
+This page answers three questions:
 
-- 磁盘上有什么？
-- 哪些文件可以删？
-- 哪个副本是事实来源？
+- What is on disk?
+- Which files can be deleted?
+- Which copy is the source of truth?
 
-## 三个位置
+## Three locations
 
-| 位置 | 内容 | 谁的 |
+| Location | Contents | Whose |
 |---|---|---|
-| 代码仓库 | 源码、README、`.obsidian-mem` | 你的 |
-| vault | 项目文档、决策、约定、踩坑 | 你的，插件代写 |
-| 数据根 | 索引、锁、队列、回执、诊断 | 插件 |
+| Code repository | Source, README, `.obsidian-mem` | Yours |
+| vault | Project docs, decisions, conventions, pitfalls | Yours, written by the plugin |
+| Data root | Index, locks, queue, receipts, diagnostics | The plugin's |
 
-数据根默认是 `$DSH_HOME/data/obsidian-mem/`。
-`DSH_HOME` 未设置时是 `~/.dsh`。
+The data root is `$DSH_HOME/data/obsidian-mem/` by default.
+If `DSH_HOME` is unset, it defaults to `~/.dsh`.
 
-三个位置分离是有意的：
+Separating the three locations is intentional:
 
-- vault 可以单独备份或迁移。
-- 数据根的索引和视图可以删除。队列与提案不能删。
-- 卸载插件后，vault 仍然可读。
+- The vault can be backed up or moved on its own.
+- The data root's index and view can be deleted. The queue and proposals cannot.
+- After uninstalling the plugin, the vault is still readable.
 
-## vault 布局
+## Vault layout
 
 ```text
 <vault>/
 ├── _meta/
-│   ├── user.md                 用户习惯，只读
-│   ├── registry.md             项目注册表
-│   ├── log.md                  写入回执
-│   └── .history/               写入前快照
-├── Methods/<slug>.md           跨项目方法
+│   ├── user.md                 User habits, read-only
+│   ├── registry.md             Project registry
+│   ├── log.md                  Write receipts
+│   └── .history/               Pre-write snapshots
+├── Methods/<slug>.md           Cross-project methods
 └── Projects/<slug>--<id8>/
-    ├── index.md                项目 hub / MOC
+    ├── index.md                Project hub / MOC
     ├── Docs/
-    │   ├── glossary.md         术语表
-    │   └── hot-archive.md      热记忆归档
-    ├── Decisions/              ADR 式决策
-    ├── Conventions/            一条约定一个文件
-    ├── Pitfalls/               症状 / 原因 / 修复 / 证据
-    ├── Daily/YYYY-MM-DD.md     会话日志
-    ├── Inbox/                  待分类
-    └── _meta/hot.md            热记忆
+    │   ├── glossary.md         Glossary
+    │   └── hot-archive.md      Hot memory archive
+    ├── Decisions/              ADR-style decisions
+    ├── Conventions/            One convention per file
+    ├── Pitfalls/               Symptom / cause / fix / evidence
+    ├── Daily/YYYY-MM-DD.md     Session log
+    ├── Inbox/                  Unclassified
+    └── _meta/hot.md            Hot memory
 ```
 
-规则：
+Rules:
 
-- 插件命名的文件使用 ASCII，例如 `index.md`、`hot.md`、`log.md`。
-- 笔记文件名来自标题，可以使用中文。
-- 目录深度不超过 3 层。主题关系用双链和标签表达。
-- `_meta/user.md` 由你维护。插件只读，永不写入。
+- Files named by the plugin use ASCII, for example `index.md`, `hot.md`, `log.md`.
+- Note file names come from titles and may use Chinese characters.
+- Directory depth does not exceed 3 levels. Topic relationships are expressed with wiki links and tags.
+- `_meta/user.md` is maintained by you. The plugin reads it and never writes to it.
 
-## 数据根布局
+## Data root layout
 
 ```text
 <data-root>/
-├── index/          可重建的 SQLite 搜索索引
-├── locks/          整仓写锁
-├── transactions/   事务日志，崩溃恢复用
-├── receipts/       每次写入与每个 job 的回执
-├── pending/        待蒸馏 job（0700 / 0600）
-├── curation/       整理状态
-│   └── proposals/  待评审提案（不可重建）
-├── diagnostics/    不含正文的决策日志（0700 / 0600）
-└── processed/      会话已处理范围（0700 / 0600）
+├── index/          Rebuildable SQLite search index
+├── locks/          Repository-wide write lock
+├── transactions/   Transaction log, used for crash recovery
+├── receipts/       Receipts for each write and each job
+├── pending/        Jobs awaiting distillation (0700 / 0600)
+├── curation/       Curation state
+│   └── proposals/  Proposals awaiting review (not rebuildable)
+├── diagnostics/    Decision logs without body text (0700 / 0600)
+└── processed/      Processed session ranges (0700 / 0600)
 ```
 
-`pending/`、`curation/`、`diagnostics/`、`processed/` 含敏感信息。
-它们的目录权限是 `0700`，文件权限是 `0600`。
-不要把这些目录同步到公共位置。
+`pending/`, `curation/`, `diagnostics/`, and `processed/` contain sensitive information.
+Their directory permission is `0700` and their file permission is `0600`.
+Do not sync these directories to a public location.
 
-## 哪些文件可以删
+## Which files can be deleted
 
-| 路径 | 可以删吗 | 后果 |
+| Path | Can it be deleted? | Consequence |
 |---|---|---|
-| `index/` | 可以 | 下次扫描重建 |
-| `curation/` 的游标、记录、记忆视图 | 可以 | 重新扫描 |
-| `curation/proposals/` | **不可以** | 丢失待评审工作 |
-| `pending/` | 不要手工删 | 丢失待蒸馏回合 |
-| `transactions/` | 不要手工删 | 破坏崩溃恢复 |
-| `locks/` | 只删错误指名的损坏锁文件 | 其他写入等待超时 |
-| `diagnostics/` | 由插件自动清理 | 7 天前的运行文件 |
-| vault 笔记 | **不可以** | 丢失事实 |
+| `index/` | Yes | Rebuilt on the next scan |
+| Cursor, records, and memory view in `curation/` | Yes | Rescanned |
+| `curation/proposals/` | **No** | Lose work awaiting review |
+| `pending/` | Do not delete by hand | Lose turns awaiting distillation |
+| `transactions/` | Do not delete by hand | Break crash recovery |
+| `locks/` | Delete only the corrupt lock file that an error names | Other writes wait and time out |
+| `diagnostics/` | Cleaned up automatically by the plugin | Run files older than 7 days |
+| vault notes | **No** | Lose facts |
 
-`_meta/.history/` 是恢复材料，不是备份。
-`mem_admin(action="lint", prune=true)` 会在仓库锁内清理过期快照。
+`_meta/.history/` is recovery material, not a backup.
+`mem_admin(action="lint", prune=true)` cleans up expired snapshots under the repository lock.
 
-## 事实来源
+## Source of truth
 
-| 数据 | 事实来源 | 缓存？ |
+| Data | Source of truth | Cache? |
 |---|---|---|
-| 笔记正文 | vault 的 Markdown | 否 |
-| 搜索结果 | vault | 索引是缓存 |
-| 简报中的记忆视图 | vault | 视图是缓存 |
-| 写入状态 | 回执与事务日志 | 否 |
-| 待评审提案 | 数据根的 `proposals/` | 否 |
-| 页面中的图谱 | vault 与索引 | 是 |
+| Note bodies | The vault's Markdown | No |
+| Search results | vault | The index is a cache |
+| Memory view in the brief | vault | The view is a cache |
+| Write status | Receipts and the transaction log | No |
+| Proposals awaiting review | The data root's `proposals/` | No |
+| Graph on the page | vault and index | Yes |
 
-冲突时以 vault 为准。
-索引损坏、记忆视图过期、图谱空白，都可以通过重建恢复。
+In a conflict, the vault takes precedence.
+A corrupt index, a stale memory view, or an empty graph can all be recovered by rebuilding.
 
-## 备份与迁移
+## Backup and migration
 
-**备份 vault。** 它包含全部记忆。
-用 Git、Time Machine 或你信任的工具复制整个目录。
+**Back up the vault.** It contains all memory.
+Copy the whole directory with Git, Time Machine, or a tool you trust.
 
-**不要备份索引。** 它是缓存，重建即可。
-`mem_admin(action="index", rebuild=true)` 可以立刻重建。
+**Do not back up the index.** It is a cache; just rebuild it.
+`mem_admin(action="index", rebuild=true)` can rebuild it immediately.
 
-**迁移仓库。** 正常 clone 即可。
-`.obsidian-mem` 不含绝对路径，只有四个字段。
-在新机器上把 `vaultPath` 指向新 vault，项目身份不变。
+**Move the repository.** A normal clone is enough.
+`.obsidian-mem` contains no absolute paths, only four fields.
+On the new machine, point `vaultPath` at the new vault; the project identity does not change.
 
-**改名。** 改仓库名或显示名不会移动项目目录。
-目录名在第一次绑定时固定。
-`mem_admin(action="bind", mode="show")` 只报告，不改动。
+**Rename.** Renaming the repository or the display name does not move the project directory.
+The directory name is fixed at first binding.
+`mem_admin(action="bind", mode="show")` only reports; it does not change anything.
 
-**多份副本。** 同一仓库的 worktree 共享 `projectId`。
-真正的 fork（独立项目）用 `mem_admin(action="bind", mode="fork")` 获取新身份。
-换了远程仓库地址，但仍想保留身份，用 `mode="retain"`。
+**Multiple copies.** Worktrees of the same repository share `projectId`.
+A true fork (an independent project) uses `mem_admin(action="bind", mode="fork")` to get a new identity.
+If you changed the remote repository URL but still want to keep the identity, use `mode="retain"`.
 
-## 本地磁盘限制
+## Local disk restriction
 
-vault 必须在本地磁盘。
-以下目录会被拒绝，读和写都拒绝：
+The vault must be on a local disk.
+The following directories are rejected for both reads and writes:
 
-- `~/Library/Mobile Documents/`（iCloud Drive）
-- `~/Library/CloudStorage/`（Dropbox、OneDrive、Google Drive 等）
+- `~/Library/Mobile Documents/` (iCloud Drive)
+- `~/Library/CloudStorage/` (Dropbox, OneDrive, Google Drive, and others)
 
-原因是按需下载文件会产生占位符。
-后台进程读取占位符有两种失败：阻塞，或返回 `EDEADLK`。
+The reason is that on-demand file downloads create placeholders.
+A background process reading a placeholder fails in one of two ways: it blocks, or it returns `EDEADLK`.
 
-拒绝码是 `vault-cloud-managed`。
-修复方法：把 vault 移到本地磁盘，并更新 `vaultPath`。
+The rejection code is `vault-cloud-managed`.
+To fix it, move the vault to a local disk and update `vaultPath`.
 
-## 文件所有权
+## File ownership
 
-插件只改自己写的文件。判断依据包括：
+The plugin only changes files it wrote itself. The criteria include:
 
 - `trust: agent`
 - `harness: dsh`
-- 有效的笔记 `id`
-- 清单或哈希与上一次写入匹配
+- A valid note `id`
+- A manifest or hash that matches the last write
 
-以下文件永远不碰：
+The plugin never touches these files:
 
 - `_meta/user.md`
-- `trust: owner` 的笔记
-- 插件没有写入记录的外部 Markdown
+- Notes with `trust: owner`
+- External Markdown that the plugin has no write record for
 
-生成块带有哈希标记。
-如果你手工改过生成块，插件会报告冲突，不会覆盖。
+Generated blocks carry a hash marker.
+If you manually edit a generated block, the plugin reports a conflict and does not overwrite it.
 
-## 下一步
+## Next step
 
-你已知道文件放在哪里，以及哪些能删。
-下一页是六个工具的完整参考。
+You now know where files live and which ones can be deleted.
+The next page is the complete reference for the six tools.
 
-下一页：[07 工具手册](07-tools.md)
+Next page: [07 Tool reference](07-tools.md)

@@ -32,7 +32,7 @@ all paths quoted as `file:line` inside the DSH app.asar where relevant.
 
 ## Goals / non-goals
 
-- G1. DSH Plugins page → `dsh-obsidian-mem` detail page shows a **配置** form with all
+- G1. DSH Plugins page → `dsh-obsidian-mem` detail page shows a **Settings** form with all
   meaningful fields, grouped, with current values, defaults and inline validation.
 - G2. Saving persists through `configEditor.edit` (profile patch) and the plugin
   remounts; the page reports pending → applied/failed.
@@ -105,19 +105,19 @@ ctx.inject(['slots'], (scoped) => {
 
 1. fetches `obsidian-mem/settings` with `{action:'read'}` on mount; states: loading,
    error, ready;
-2. renders groups in a fixed order — 基础 / 采集与整理 / 上下文预算 / 模型蒸馏 / 检索 /
-   其他 — using a bilingual label dictionary keyed by path (unknown paths fall back to
+2. renders groups in a fixed order — Basics / Capture & curation / Context budget / Model
+   distillation / Retrieval / Other — using a bilingual label dictionary keyed by path (unknown paths fall back to
    the raw key and the host description); field controls by host `type`:
    boolean → checkbox (role switch style), enum → select, integer/number → number
    input, string → text input, string array → textarea one item per line;
 3. keeps a local draft; inline range/pair checks are advisory, the host's `save`
    response is authority; shows the host validation message on refusal;
 4. on save POSTs `{action:'save', values}`, then polls `{action:'status', attempt}`
-   every 600 ms up to 20 s; on `applied` re-reads the values and shows 已保存；on
+   every 600 ms up to 20 s; on `applied` re-reads the values and shows Saved; on
    `failed` shows the message; on timeout says the plugin did not answer and points
    at `mem_admin(action="diagnostics")`;
-5. offers 恢复默认 (draft := schema defaults) and 刷新 (re-read), and sends nothing
-   else. `view:'summary'` renders one quiet line (记忆与整理配置).
+5. offers Reset to defaults (draft := schema defaults) and Refresh (re-read), and sends nothing
+   else. `view:'summary'` renders one quiet line (Memory & curation settings).
 
 All UI copy goes through the module's existing zh/en `text()`; styling is inline
 using only `--dsw-alias-*` tokens (`label-primary`, `label-secondary`, `border-l1`,
@@ -160,7 +160,7 @@ stylesheet or class contract is added.
    summary, when the route 404s, or when `writable:false`.
 6. Client save flow: POST save → poll status → applied shows success and re-reads;
    failed shows the message; timeout shows the restart hint.
-7. `npm run check` green; README pair gains a "在插件页配置" section (both languages,
+7. `npm run check` green; README pair gains an "Edit from the plugin page" section (both languages,
    hash pair updated), the shipped skill notes the page, CHANGELOG Unreleased names
    the feature and the measured gate.
 8. No merge into V2 and no push; delivery is commits on `feat/review-inbox` and a
@@ -174,7 +174,7 @@ stylesheet or class contract is added.
 - **Task 7 (client)** — settings section in `lib/client.js` (nested slots inject,
   schema-driven form, save/poll), tests in `test/panel-client.test.js` (existing vm
   harness + fake fetch), no stylesheet/class additions.
-- **Task 8 (docs)** — README pair (new 插件页配置 section + config intro sentence,
+- **Task 8 (docs)** — README pair (new Edit from the plugin page section + config intro sentence,
   i18n hash pair), shipped skill paragraph, CHANGELOG Unreleased entry with the
   measured gate, guide pointer where the config is documented.
 - **Lead** — plan/preflight, LAYERS + BUDGETS for the new module and grown files,

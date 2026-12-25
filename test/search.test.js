@@ -283,7 +283,7 @@ async function widecharHarness(t, indexOptions = {}) {
   return { root, vault, dataRoot, index, open }
 }
 
-/** The human-readable reasons a hit sorted where it did (spec §7 "可解释的排序信号"). */
+/** The human-readable reasons a hit sorted where it did (spec §7 "Explainable ranking signals"). */
 function reasons(hit) {
   const s = hit.signals
   return [

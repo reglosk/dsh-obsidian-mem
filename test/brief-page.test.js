@@ -66,7 +66,7 @@ test('paging walks every hot id exactly once and the brief records the cut', asy
   assert.equal(built.coverage.omitted, built.coverage.considered - built.coverage.shown)
   const active = built.coverage.sections.find((section) => section.key === 'hot-active')
   assert.ok(active.omitted > 0, 'the fixture cuts the active zone')
-  assert.match(built.text, /记忆覆盖/)
+  assert.match(built.text, /Memory coverage/)
   assert.match(built.text, /mem_brief\(section="hot-active"/)
 
   const ids = []

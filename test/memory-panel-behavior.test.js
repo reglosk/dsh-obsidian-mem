@@ -149,7 +149,7 @@ test('clearing one filter sends an explicit null for it and keeps the sibling fi
   render(searchProps({ type: 'convention', status: 'provisional' }))
   assert.equal(sent.at(-1).type, 'convention', 'the type filter is applied')
   assert.equal(sent.at(-1).status, 'provisional', 'the status filter is applied')
-  // Clear only 类型 by re-rendering with the sibling untouched. 状态 travels in the
+  // Clear only Type by re-rendering with the sibling untouched. Status travels in the
   // same request and must survive the clear, so a future "clear resets every
   // filter" regression cannot pass unnoticed.
   render(searchProps({ type: null, status: 'provisional' }))

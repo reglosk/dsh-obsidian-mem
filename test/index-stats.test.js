@@ -156,7 +156,7 @@ for (const [backend, label] of BACKENDS) {
     )
     assert.deepEqual(Object.keys(rows[0]).sort(), ['path', 'status', 'title', 'type', 'updated'])
     assert.equal(rows[0].status, 'active')
-    // The panel's day-diverse 最近变化 feed asks for one wide internal page (500
+    // The panel's day-diverse Recent changes feed asks for one wide internal page (500
     // rows) so it can pick a two-per-day sample; the raised bound must still answer
     // newest-first, and one past it is refused.
     const wide = await index.recent({ limit: 500 })
@@ -193,7 +193,7 @@ for (const [backend, label] of BACKENDS) {
 }
 
 // ---------------------------------------------------------------------------
-// The 概览 构成 Sankey's joint type×status flow. Expected rows are hand-written
+// The Overview's Composition Sankey joint type×status flow. Expected rows are hand-written
 // from the fixture above, NOT derived from the implementation: the order is part
 // of the data contract (n DESC, then type ASC, then status ASC) and so are the
 // margins the flow implies (5 project notes, 7 across all projects).
@@ -288,7 +288,7 @@ test('a closed index refuses the batch read instead of answering nulls', async (
 })
 
 // ---------------------------------------------------------------------------
-// The 概览 charts' two aggregates (memory-panel v0.4). Expected numbers are
+// The Overview charts' two aggregates (memory-panel v0.4). Expected numbers are
 // hand-written from the fixture below, never derived from the implementation.
 //
 // A dedicated fixture is used because the shared one above has fixed mtimes and
@@ -491,7 +491,7 @@ for (const [backend, label] of BACKENDS) {
     ])
     assert.equal(value.total, 5, 'project tags: alpha×2, beta×2, gamma×1')
     // `distinct` is how many DIFFERENT tags exist, which is neither `items.length`
-    // (that is the page) nor `total` (that is occurrences). The panel's "另有 N 个标签"
+    // (that is the page) nor `total` (that is occurrences). The panel's "N more tags"
     // is a tag count, so deriving it from `total` would print occurrences as tags.
     assert.equal(value.distinct, 3, 'three distinct tags, five occurrences')
     const all = await index.tagFrequencies({ scope: 'all', limit: 10 })

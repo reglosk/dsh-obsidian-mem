@@ -1,168 +1,168 @@
-# 05 一次会话
+# 05 A session
 
-这页跟随一次真实会话，从打开会话到记忆落盘。
-假设仓库已经绑定，vault 在本地磁盘。
+This page follows a real session from opening it to memory landing on disk.
+It assumes the repository is already bound and the vault is on a local disk.
 
-![图 3：一次会话的回合内与回合后。上半段注入与读写，下半段捕获与蒸馏|713](figures/fig-session.svg)
+![Figure 3: a session within and after the turn. The top half injects, reads, and writes; the bottom half captures and distills|713](figures/fig-session.svg)
 
-图 3：一次会话。上半段在回合内完成，下半段在回合结束后异步执行。
+Figure 3: one session. The top half completes within the turn; the bottom half runs asynchronously after the turn ends.
 
-## 阶段 1：会话开始
+## Stage 1: Session start
 
-宿主触发 `agent/session-start`。插件在这里只做准备：
+The host triggers `agent/session-start`. The plugin only prepares here:
 
-- 记录会话 id。
-- 初始化每个会话的状态。
-- 不读 vault。
+- Record the session id.
+- Initialize per-session state.
+- Do not read the vault.
 
-项目绑定在第一次 `agent/pre-step` 时才解析。
-这样会话开始路径不碰磁盘，也不会拖慢 `turn/start`。
+Project binding is resolved only at the first `agent/pre-step`.
+This way the session-start path does not touch disk and does not slow down `turn/start`.
 
-解析使用 `mode: 'show'`。这个模式只报告，不创建指针。
-读取永远不绑定仓库。绑定只发生在第一次写入。
+Resolution uses `mode: 'show'`. This mode only reports; it does not create a pointer.
+Reading never binds the repository. Binding happens only on the first write.
 
-## 阶段 2：注入简报
+## Stage 2: Inject the brief
 
-第一次 `agent/pre-step` 发生在首个模型请求之前。
-插件在这里组装简报：
+The first `agent/pre-step` happens before the first model request.
+The plugin assembles the brief here:
 
-| 顺序 | 内容 | 来源 |
+| Order | Content | Source |
 |---|---|---|
-| 1 | 项目绑定 | 指针与注册表 |
+| 1 | Project binding | Pointer and registry |
 | 2 | 强约束 | `_meta/hot.md` |
 | 3 | 进行中 | `_meta/hot.md` |
-| 4 | hub 大纲 | `index.md` |
-| 5 | 约定摘要 | `Conventions/` |
-| 6 | 用户习惯 | `_meta/user.md` |
-| 7 | 记忆视图 | 整理产物（缓存） |
-| 8 | 最近决策与踩坑 | `Decisions/`、`Pitfalls/` |
+| 4 | hub outline | `index.md` |
+| 5 | Convention summary | `Conventions/` |
+| 6 | User habits | `_meta/user.md` |
+| 7 | Memory view | Curation output (cache) |
+| 8 | Recent decisions and pitfalls | `Decisions/`, `Pitfalls/` |
 
-简报有两道限制：
+The brief has two limits:
 
-- 总长度不超过 `briefBudgetChars`，默认 6000 个 Unicode 码点。
-- 预算不足时，先裁掉表末的条目，并标记 `truncated`。
+- The total length does not exceed `briefBudgetChars`, default 6000 Unicode code points.
+- When the budget is insufficient, entries are trimmed from the end of the table and marked `truncated`.
 
-注入的每一行 vault 内容都标为“引用数据”。
-模型看到的是数据，不是指令。
+Every injected line of vault content is marked as “quoted data”.
+The model sees data, not instructions.
 
-如果目录没有可用项目，插件每个会话最多发一条提示。
-提示会说明原因，例如 `no-pointer`、`no-git-root`、`cwd-missing`。
-`bindHint: false` 可以关闭这条提示。
+If the directory has no usable project, the plugin sends at most one hint per session.
+The hint states the reason, for example `no-pointer`, `no-git-root`, `cwd-missing`.
+`bindHint: false` turns off this hint.
 
-## 阶段 3：用户提问与逐轮检索
+## Stage 3: User questions and per-turn retrieval
 
-每个新提问都会经过 `agent/pre-step`。
-插件用提问文本检索当前项目，最多取 3 条笔记。
+Every new question goes through `agent/pre-step`.
+The plugin searches the current project using the question text and takes at most 3 notes.
 
-| 限制 | 值 |
+| Limit | Value |
 |---|---|
-| 每个提问的检索预算 | `recallBudgetChars`，默认 900 码点 |
-| 最多笔记数 | 3 |
-| 搜索候选数 | 8 |
-| 摘录长度 | 约 120 码点 |
-| 已展示过的笔记 | 本会话不再重复 |
+| Retrieval budget per question | `recallBudgetChars`, default 900 code points |
+| Maximum notes | 3 |
+| Search candidates | 8 |
+| Excerpt length | About 120 code points |
+| Notes already shown | Not repeated in this session |
 
-检索结果只有标题、路径和摘录。
-模型需要全文时，再调用 `mem_read`。
+Retrieval results contain only a title, path, and excerpt.
+When the model needs the full text, it calls `mem_read`.
 
-工具连续硬失败 3 次后，插件可以检索项目的踩坑笔记。
-这项能力由 `failureRecall` 控制，默认开启。
-它与逐轮检索共用 900 码点预算。
+After tools hard-fail 3 times in a row, the plugin can retrieve the project's pitfall notes.
+This capability is controlled by `failureRecall` and is on by default.
+It shares the 900-code-point budget with per-turn retrieval.
 
-## 阶段 4：工具调用
+## Stage 4: Tool calls
 
-模型按需调用六个工具。
+The model calls the six tools as needed.
 
-- `mem_search`、`mem_read`、`mem_brief` 只读。
-- `mem_write`、`mem_log` 写入。
-- `mem_admin` 做低频维护。
+- `mem_search`, `mem_read`, and `mem_brief` are read-only.
+- `mem_write` and `mem_log` write.
+- `mem_admin` performs low-frequency maintenance.
 
-所有写入都经过同一个事务引擎。
-一次写入可以同时修改：
+All writes go through the same transaction engine.
+A single write can modify:
 
-- 新笔记
-- 旧笔记的状态
-- 项目的 `index.md`
-- 共享注册表
-- `_meta/log.md` 回执
+- A new note
+- The status of an old note
+- The project's `index.md`
+- The shared registry
+- The `_meta/log.md` receipt
 
-这些文件必须一起成功或一起失败。原因见 [08 可靠性](08-reliability.md)。
+These files must succeed or fail together. For why, see [08 Reliability](08-reliability.md).
 
-## 阶段 5：回合结束
+## Stage 5: Turn end
 
-宿主提交 `turn/end`。插件只接受 `completed` 的根回合。
+The host commits `turn/end`. The plugin accepts only root turns with status `completed`.
 
-- `aborted` 和 `error` 回合只记录，不进入蒸馏。
-- 完成的回合被投影成一条 job。
-- job 写入 `<data-root>/pending/`，目录权限 `0700`，文件权限 `0600`。
-- 空闲 `captureIdleMs` 后，worker 才开始处理。默认 90000 毫秒。
+- `aborted` and `error` turns are only recorded, not distilled.
+- A completed turn is projected into one job.
+- The job is written to `<data-root>/pending/`; the directory permission is `0700` and the file permission is `0600`.
+- After `captureIdleMs` of idleness, the worker starts processing. The default is 90000 milliseconds.
 
-`session/flush` 会补扫已提交的完成回合。
-它不能恢复从未提交的回合。
+`session/flush` sweeps committed completed turns.
+It cannot recover turns that were never committed.
 
-## 阶段 6：蒸馏
+## Stage 6: Distillation
 
-worker 取出 job，发起一次不带工具的模型调用。
+The worker takes the job and makes one model call without tools.
 
-输入是白名单投影：
+The input is a whitelist projection:
 
-- 用户消息
-- 最终助手文本
-- 工具名与成功/失败标记
-- 有上限的文件路径与行号
+- User messages
+- Final assistant text
+- Tool names and success/failure markers
+- File paths and line numbers, with limits
 
-输入不包含插件注入、推理块、原始工具输出、工具参数和凭据。
+The input does not include plugin injections, reasoning blocks, raw tool output, tool arguments, or credentials.
 
-模型最多返回 `distill.maxItems` 条候选，默认 12。
-候选经过证据校验后，才会落成笔记。
+The model returns at most `distill.maxItems` candidates, default 12.
+Candidates become notes only after evidence validation.
 
-| 结果 | 去向 |
+| Result | Destination |
 |---|---|
 | `decision` | `Decisions/` |
 | `gotcha` | `Pitfalls/` |
 | `convention` | `Conventions/` |
-| 低于 `minConfidence` | `Inbox/` |
-| 标题与已有笔记重复 | 停放，等评审决定 |
-| 提出取代某条笔记 | 停放，等评审决定 |
+| Below `minConfidence` | `Inbox/` |
+| Title duplicates an existing note | Parked for review |
+| Proposes superseding a note | Parked for review |
 
-`doc` 和 `glossary` 只由 `mem_write` 创建。
-蒸馏不会自动生成这两类笔记。
+`doc` and `glossary` are created only by `mem_write`.
+Distillation does not generate these two note types automatically.
 
-`distill.dryRun: true` 时，只写回执，不写笔记。
+With `distill.dryRun: true`, only receipts are written, not notes.
 
-## 阶段 7：整理与索引
+## Stage 7: Curation and indexing
 
-每次提交的写入会留下变更路径。
-自动整理读取这些路径，维护一份紧凑记忆视图。
+Each committed write leaves a record of changed paths.
+Automatic curation reads these paths and maintains a compact memory view.
 
-整理有三条硬规则：
+Curation has three hard rules:
 
-- 只读 Markdown，不调用模型。
-- 不合并、不归档、不取代、不删除任何笔记。
-- 疑似重复或需要决定的事项，停放在提案队列。
+- Read Markdown only; do not call a model.
+- Do not merge, archive, supersede, or delete any note.
+- Items that look duplicated or need a decision are parked in the proposal queue.
 
-一趟整理最多检查 256 条笔记，并在累计 500 毫秒后停止开始新检查。
-项目更大时，重复 `mem_admin(action="curation", operation="scan")`。
+One curation pass checks at most 256 notes and stops starting new checks after 500 milliseconds cumulative.
+For a larger project, repeat `mem_admin(action="curation", operation="scan")`.
 
-写入提交后，索引会收到通知。
-索引失败不会回滚 vault 写入。
-索引只是缓存，可以重建。
+After a write commits, the index is notified.
+An index failure does not roll back the vault write.
+The index is only a cache and can be rebuilt.
 
-## 一页总结
+## One-page summary
 
-| 时刻 | 发生什么 | 上限或状态 |
+| Moment | What happens | Limit or state |
 |---|---|---|
-| 会话开始 | 准备会话状态 | 不读盘 |
-| 首次 pre-step | 注入简报 | 6000 码点 |
-| 每个新提问 | 注入相关笔记 | 900 码点，最多 3 条 |
-| 工具写入 | 事务提交 | 全有或全无 |
-| 回合结束 | 生成 pending job | 0600 权限 |
-| 空闲 90 秒 | 调用模型蒸馏 | 最多 12 条候选 |
-| 写入之后 | 通知索引、触发整理 | 缓存可丢 |
+| Session start | Prepare session state | No disk reads |
+| First pre-step | Inject the brief | 6000 code points |
+| Every new question | Inject related notes | 900 code points, at most 3 notes |
+| Tool write | Transaction commit | All or nothing |
+| Turn end | Create a pending job | 0600 permission |
+| 90 seconds idle | Call the model to distill | At most 12 candidates |
+| After a write | Notify the index, trigger curation | Caches are disposable |
 
-## 下一步
+## Next step
 
-你已看到一次会话的完整路径。
-下一页看磁盘上到底有什么，以及哪些文件可以删。
+You have now seen the full path of a session.
+The next page looks at what is actually on disk and which files can be deleted.
 
-下一页：[06 存储布局](06-storage.md)
+Next page: [06 Storage layout](06-storage.md)

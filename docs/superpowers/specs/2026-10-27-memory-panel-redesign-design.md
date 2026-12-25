@@ -39,14 +39,14 @@ information-density and interaction patterns are reused.
 ## Information architecture
 
 1. Masthead: project name, binding stamp, "last read" clock, refresh action.
-2. Tab index: 01 概览 / 02 图谱 / 03 检索 / 04 健康. Keep the tablist and
+2. Tab index: 01 Overview / 02 Graph / 03 Search / 04 Health. Keep the tablist and
    arrow/Home/End behavior.
 3. Overview: KPI ledger (notes, links, orphan, pending), composition index,
    recent numbered entries, health strip.
 4. Search: a single border-bottom field, underlined filter groups, numbered
    results with type stamp, source and snippet. Empty/idle states stay.
 5. Health: index stamp, queue, hot meter, digest column, diagnostics ledger.
-6. Confirm sheet: preview facts, explicit "确认执行" and cancel; focus trapped;
+6. Confirm sheet: preview facts, explicit "Confirm" and cancel; focus trapped;
    Escape closes; disabled/absent when the API is unavailable.
 
 ## Acceptance

@@ -542,7 +542,7 @@ test('a bound project is skipped on resume, and an unbound directory is asked ab
   const notice = unbound.answer.hookSpecificOutput?.additionalContext ?? ''
   assert.ok(notice.includes('mem_admin(action="bind", mode="local")'), notice)
   assert.ok(notice.includes(other), 'the directory in question is named')
-  assert.ok(!notice.includes('项目绑定'), 'a notice is not a brief')
+  assert.ok(!notice.includes('Project binding'), 'a notice is not a brief')
   assert.equal(unbound.lines.length, 1)
 
   const suspended = join(space.home, 'untouched-dsh')

@@ -5,7 +5,7 @@
 > superpowers:executing-plans to implement this plan task-by-task. Steps use
 > checkbox (- [ ]) syntax for tracking.
 
-**Goal:** The 健康 panel lists the pending memory-review queue and decides it
+**Goal:** The Health panel lists the pending memory-review queue and decides it
 (apply/reject) with rendered Markdown; a bounded model reviewer drains
 executable proposals automatically; a completed pass retires review-only
 findings it disproved.
@@ -203,7 +203,7 @@ panel, `node:test`, Cordis.
 
 ---
 
-### Task 3: Panel UI (健康 review card + Markdown sheet)
+### Task 3: Panel UI (Health review card + Markdown sheet)
 
 **Files:**
 - Modify: `lib/memory-panel.js`, `lib/client.js`
@@ -232,12 +232,12 @@ panel, `node:test`, Cordis.
   non-empty string render it under the facts in a scrollable
   `.mem-sheet-markdown` region; keep the existing facts/effects/actions and the
   a11y contract (`aria-describedby` still names the body).
-- [ ] **Step 4: review card.** Add `reviewSection(review, actions)` to the 健康
+- [ ] **Step 4: review card.** Add `reviewSection(review, actions)` to the Health
   view after `queueSection`: stamp with pending count (err tone when an
-  executable row is pending), executable rows first with 批准…/拒绝… buttons,
-  a 只读发现 sub-list with 忽略… buttons (mutation `reject-proposal`), inline
-  empty state ("没有待审阅的记忆"), the auto-review status note when disabled or
-  when `auto.routeConfigured` is false, and a 最近处理 list from `recent`
+  executable row is pending), executable rows first with Approve…/Reject… buttons,
+  a read-only findings sub-list with Ignore… buttons (mutation `reject-proposal`), inline
+  empty state ("No memories awaiting review"), the auto-review status note when disabled or
+  when `auto.routeConfigured` is false, and a recently handled list from `recent`
   (kind, state, decidedBy, time). Wire it into `HealthView`'s block list and
   route its two mutations through the existing `preview`/`confirm` functions
   (busy/pending per mutation, outcome line in the card like the other
@@ -250,7 +250,7 @@ panel, `node:test`, Cordis.
   has a stylesheet rule.
 - [ ] **Step 6: tests.** `test/panel-ui.test.js`: mount `HealthView` with a
   health fixture carrying a review card; assert both row groups and the auto
-  note; click 批准… posts
+  note; click Approve… posts
   `{action:'preview', mutation:'apply-proposal', args:{proposalId}}`; the sheet
   renders markdown (heading/code/list/link elements) and confirms via
   `{action:'confirm', token}`; a `preview-stale` failure closes the sheet and
@@ -283,7 +283,7 @@ labels, and the three decision routes (panel / CLI / automatic).
   the automatic reviewer). Run the English and Chinese READMEs together, same
   section order.
 - [ ] **Step 2: README curation loop.** Rewrite "Automatic curation" §"The
-  everyday loop": three routes — 健康 panel card (preview/confirm, Markdown,
+  everyday loop": three routes — Health panel card (preview/confirm, Markdown,
   no terminal), the CLI (unchanged, byte-for-byte), automatic review (bounded,
   provenance, when it defers). Replace the false sentence "approval is never
   something a model can do on your behalf" with the precise rule: no tool or

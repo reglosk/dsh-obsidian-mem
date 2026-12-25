@@ -429,7 +429,7 @@ function confirmWireBytes(confirmed) {
 
 /** The Markdown body section of a preview document, cut out for length checks. */
 function candidateSectionOf(markdown) {
-  return markdown.split('## 候选正文\n\n')[1].split('\n\n## 来源')[0]
+  return markdown.split('## Candidate body\n\n')[1].split('\n\n## Sources')[0]
 }
 
 // ---------------------------------------------------------------------------
@@ -687,8 +687,8 @@ test('a retry preview issues a token without asking the service to write', async
   assert.equal(preview.expiresAt, 5_000 + PREVIEW_TTL_MS)
   assert.equal(preview.preview.title.length > 0, true)
   assert.equal(preview.preview.confirmLabel.length > 0, true)
-  assert.deepEqual(preview.preview.facts.map((fact) => fact.label).includes('任务'), true)
-  assert.equal(preview.preview.facts.find((fact) => fact.label === '任务').value, JOB_ID)
+  assert.deepEqual(preview.preview.facts.map((fact) => fact.label).includes('Job'), true)
+  assert.equal(preview.preview.facts.find((fact) => fact.label === 'Job').value, JOB_ID)
   assert.ok(preview.preview.effects.length >= 1)
   assert.deepEqual(
     stub.calls.map((call) => call.action),
@@ -792,17 +792,17 @@ test('compact-hot previews the current zones and confirms the one compact action
   const env = panelEnv(stub)
   const preview = await previewPanelAction({ operation: 'compact-hot', args: {}, ...env })
   assert.equal(
-    preview.preview.facts.some((fact) => fact.label === '使用'),
+    preview.preview.facts.some((fact) => fact.label === 'Used'),
     true,
   )
   assert.equal(
-    preview.preview.facts.some((fact) => fact.label === '可搬出'),
+    preview.preview.facts.some((fact) => fact.label === 'Movable'),
     true,
   )
   // Above the trigger (7200 > 6030) the promises stay: entries can move, bounded
   // by the eligibility count, and no below-trigger warning is shown.
   assert.equal(
-    preview.preview.effects.some((effect) => /本次最多搬出 5 条/u.test(effect)),
+    preview.preview.effects.some((effect) => /Moves at most 5 entries this time/u.test(effect)),
     true,
   )
   assert.equal(preview.preview.warning, undefined, 'no warning above the trigger')
@@ -834,19 +834,23 @@ test('compact-hot previews the current zones and confirms the one compact action
 test('a compact preview below the trigger says no entries will be archived', async () => {
   // Live 2026-10-31: used 5728 < trigger 6030, so lib/hot-archive.js planArchive
   // is a deliberate no-op and the compact reports moved 0 / folded 0 / reclaimed 0
-  // while the old preview promised "本次最多搬出 14 条" and showed 可搬出 14 /
-  // 可归档 14 — the button looked broken. The preview must say what the planner
-  // will actually do: fold legacy per-entry pointer lines, archive nothing.
+  // while the old preview promised "Moves at most 14 entries this time" and showed
+  // Movable 14 / Archivable 14 — the button looked broken. The preview must say what
+  // the planner will actually do: fold legacy per-entry pointer lines, archive nothing.
   const stub = previewStub({
     hot: hotFixture({ used: 5728, trigger: 6030, compactable: 14, archivable: 14 }),
   })
   const env = panelEnv(stub)
   const preview = await previewPanelAction({ operation: 'compact-hot', args: {}, ...env })
   const effects = preview.preview.effects.join('\n')
-  assert.equal(/本次最多搬出/u.test(effects), false, 'no move promise below the trigger')
-  assert.equal(/指针行/u.test(effects), true, 'folding pointer lines is still what may happen')
+  assert.equal(/Moves at most/u.test(effects), false, 'no move promise below the trigger')
   assert.equal(
-    preview.preview.effects.some((effect) => /不会搬出/u.test(effect)),
+    /pointer lines/u.test(effects),
+    true,
+    'folding pointer lines is still what may happen',
+  )
+  assert.equal(
+    preview.preview.effects.some((effect) => /No entries are archived/u.test(effect)),
     true,
     'an effect must say nothing is archived',
   )
@@ -854,8 +858,8 @@ test('a compact preview below the trigger says no entries will be archived', asy
   assert.equal(typeof warning, 'string', 'a below-trigger preview carries a warning')
   assert.match(warning, /5728/u, 'the warning names the current usage')
   assert.match(warning, /6030/u, 'and the trigger it is compared to')
-  assert.match(warning, /不会搬出/u, 'and says plainly that nothing will move')
-  assert.equal(/仍只会搬出/u.test(warning), false, 'the old half-truth is gone')
+  assert.match(warning, /moves no entries/u, 'and says plainly that nothing will move')
+  assert.equal(/Moves at most/u.test(warning), false, 'the old half-truth is gone')
   // The confirm path stays open — a below-trigger compact is safe, just a no-op.
   const confirmed = await confirmPanelAction({ token: preview.token, ...env })
   assert.equal(confirmed.replayed, false)
@@ -900,7 +904,7 @@ test('a digest preview tolerates sub-day clock drift but a changed digest is sta
   assert.equal(staleStub.state.refreshed, false)
 })
 
-test('an English retry preview translates the dialog copy and falls back to Chinese', async () => {
+test('the retry dialog copy translates and defaults to English', async () => {
   const preview = await previewPanelAction({
     operation: 'retry-job',
     args: { jobId: JOB_ID },
@@ -929,18 +933,26 @@ test('an English retry preview translates the dialog copy and falls back to Chin
     preview.preview.warning,
   ])
 
-  // Missing, unsupported and explicit zh locales all keep the source copy: the
-  // pre-i18n behaviour is the default, not a special case.
-  for (const locale of [undefined, 'fr', 'zh']) {
-    const chinese = await previewPanelAction({
+  // Missing and unsupported locales use the English default.
+  for (const locale of [undefined, 'fr']) {
+    const fallback = await previewPanelAction({
       operation: 'retry-job',
       args: { jobId: JOB_ID },
       ...panelEnv(previewStub()),
       locale,
     })
-    assert.equal(chinese.preview.title, '重新排队失败任务', String(locale))
-    assert.equal(chinese.preview.confirmLabel, '重新排队', String(locale))
+    assert.equal(fallback.preview.title, 'Retry failed job', String(locale))
+    assert.equal(fallback.preview.confirmLabel, 'Retry', String(locale))
   }
+  // An explicit zh locale still uses the Chinese copy.
+  const chinese = await previewPanelAction({
+    operation: 'retry-job',
+    args: { jobId: JOB_ID },
+    ...panelEnv(previewStub()),
+    locale: 'zh',
+  })
+  assert.equal(chinese.preview.title, '重新排队失败任务')
+  assert.equal(chinese.preview.confirmLabel, '重新排队')
 })
 
 test('an English hot preview translates zones, effects and the below-trigger warning', async () => {
@@ -1113,19 +1125,19 @@ test('an apply preview renders the candidate body, sources and supersede effect'
   assert.equal(preview.operation, 'apply-proposal')
   assert.equal(preview.projectId, PROJECT_ID)
   assert.match(preview.token, /^[A-Za-z0-9_-]{40,}$/u)
-  assert.equal(preview.preview.title, '批准候补记忆')
-  assert.equal(preview.preview.confirmLabel, '批准')
+  assert.equal(preview.preview.title, 'Approve candidate memory')
+  assert.equal(preview.preview.confirmLabel, 'Approve')
   assert.deepEqual(
     preview.preview.facts.map((fact) => fact.label),
-    ['类型', '状态', '理由', '来源', '目标'],
+    ['Kind', 'State', 'Reason', 'Sources', 'Target'],
   )
   assert.deepEqual(
     preview.preview.facts.map((fact) => fact.value),
     [
-      '取代',
-      '待审阅',
+      'Replace',
+      'pending',
       'a newer note covers this decision',
-      '1 个来源，其中 1 个匹配',
+      '1 source, 1 matching',
       PROPOSAL_TARGET_PATH,
     ],
   )
@@ -1141,21 +1153,21 @@ test('an apply preview renders the candidate body, sources and supersede effect'
   const markdown = preview.preview.markdown
   assert.equal(typeof markdown, 'string')
   assert.match(markdown, /^# Panel review candidate\n/u)
-  assert.match(markdown, /> 类型：取代 · 状态：待审阅 · 创建于：2026-11-06T10:00:00\.000Z/u)
-  assert.match(markdown, /理由：a newer note covers this decision/u)
+  assert.match(markdown, /> Kind: Replace · State: pending · Created: 2026-11-06T10:00:00\.000Z/u)
+  assert.match(markdown, /Reason: a newer note covers this decision/u)
   assert.match(
     markdown,
-    /\n## 候选正文\n\n# Candidate\n\nThe body that will be written\.\n\n## 来源\n/u,
+    /\n## Candidate body\n\n# Candidate\n\nThe body that will be written\.\n\n## Sources\n/u,
     'the candidate body is embedded verbatim, never escaped or fenced',
   )
-  assert.match(markdown, /\n- ✔ Projects\/demo--11111111\/Decisions\/old-decision\.md — 匹配\n/u)
+  assert.match(markdown, /\n- ✔ Projects\/demo--11111111\/Decisions\/old-decision\.md — matches\n/u)
   assert.match(
     markdown,
-    /\n## 影响\n\n目标笔记 Projects\/demo--11111111\/Decisions\/old-decision\.md 的状态从 active 改为 superseded/u,
+    /\n## Effect\n\nThe target note Projects\/demo--11111111\/Decisions\/old-decision\.md changes state from active to superseded/u,
   )
   assert.match(
     markdown,
-    /确认是唯一写入点/u,
+    /Confirm is the only write/u,
     'the footer names the two decisions and the one write',
   )
   assert.equal(stub.calls.decisions.length, 0, 'a preview never decides')
@@ -1176,14 +1188,21 @@ test('a reject preview promises no note write and a review-only row can be dismi
     args: { proposalId: PROPOSAL_ID },
     ...env,
   })
-  assert.equal(preview.preview.title, '拒绝候补记忆')
-  assert.equal(preview.preview.confirmLabel, '拒绝')
+  assert.equal(preview.preview.title, 'Reject candidate memory')
+  assert.equal(preview.preview.confirmLabel, 'Reject')
   assert.equal(
-    preview.preview.effects.some((effect) => /不写入/u.test(effect)),
+    preview.preview.effects.some((effect) => /No note is written/u.test(effect)),
     true,
   )
-  assert.match(preview.preview.markdown, /拒绝只会更新候补记录；批准才会写入候选/u)
-  assert.match(preview.preview.markdown, /## 候选正文/u, 'a rejection shows what is being rejected')
+  assert.match(
+    preview.preview.markdown,
+    /rejecting only updates the candidate record; approving is what writes the candidate/u,
+  )
+  assert.match(
+    preview.preview.markdown,
+    /## Candidate body/u,
+    'a rejection shows what is being rejected',
+  )
 
   const reviewOnly = reviewStub({ detail: reviewOnlyDetail() })
   const dismissed = await previewPanelAction({
@@ -1191,14 +1210,14 @@ test('a reject preview promises no note write and a review-only row can be dismi
     args: { proposalId: PROPOSAL_ID },
     ...panelEnv(reviewOnly),
   })
-  assert.equal(dismissed.preview.facts.find((fact) => fact.label === '类型').value, '死链接')
+  assert.equal(dismissed.preview.facts.find((fact) => fact.label === 'Kind').value, 'Dead link')
   assert.equal(
-    dismissed.preview.facts.some((fact) => fact.label === '目标'),
+    dismissed.preview.facts.some((fact) => fact.label === 'Target'),
     false,
     'a review-only row has no supersede target',
   )
-  assert.match(dismissed.preview.markdown, /只读发现只能拒绝/u)
-  assert.match(dismissed.preview.markdown, /不写入任何笔记/u)
+  assert.match(dismissed.preview.markdown, /A read-only finding can only be rejected/u)
+  assert.match(dismissed.preview.markdown, /writes no note/u)
   assert.doesNotMatch(
     dismissed.preview.markdown,
     /^# Candidate/mu,
@@ -1241,7 +1260,7 @@ test('previews refuse a missing, decided or review-only apply', async () => {
     (error) => {
       assert.equal(error.code, 'review-only')
       assert.equal(error.status, 409)
-      assert.match(error.message, /只能拒绝|review-only/u)
+      assert.match(error.message, /can only be rejected|review-only/u)
       return true
     },
   )
@@ -1270,12 +1289,16 @@ test('a contradictory reviewOnly flag follows the executable operation, not the 
     ...panelEnv(stub),
   })
   const markdown = preview.preview.markdown
-  assert.match(markdown, /## 候选正文/u)
-  assert.match(markdown, /改为 superseded/u, 'the effect follows the supersede operation')
-  assert.doesNotMatch(markdown, /只读发现只是证据/u, 'never claim a no-write finding')
+  assert.match(markdown, /## Candidate body/u)
+  assert.match(markdown, /to superseded/u, 'the effect follows the supersede operation')
+  assert.doesNotMatch(
+    markdown,
+    /A read-only finding is evidence/u,
+    'never claim a no-write finding',
+  )
   assert.match(
     markdown,
-    /确认是唯一写入点：批准会写入候选/u,
+    /Confirm is the only write: approving writes the candidate/u,
     'the apply footer, not the review-only one',
   )
   assert.equal(
@@ -1293,19 +1316,22 @@ test('a create-separate candidate previews and confirms as a separate new note',
     args: { proposalId: PROPOSAL_ID },
     ...env,
   })
-  assert.equal(preview.preview.facts.find((fact) => fact.label === '类型').value, '近似重复')
+  assert.equal(preview.preview.facts.find((fact) => fact.label === 'Kind').value, 'Near duplicate')
   assert.equal(
-    preview.preview.effects.join('\n').includes('独立的新笔记'),
+    preview.preview.effects.join('\n').includes('separate new note'),
     true,
     'the effect says a separate note is written',
   )
   assert.equal(preview.preview.warning, undefined, 'only a supersede writes a warning')
   const markdown = preview.preview.markdown
   assert.match(markdown, /^# Panel separate candidate\n/u)
-  assert.match(markdown, /\n## 影响\n\n候选作为一篇独立的新笔记写入 vault\n不改动任何已有笔记/u)
-  assert.doesNotMatch(markdown, /目标笔记当前正文摘录/u, 'no create-separate target excerpt')
-  assert.doesNotMatch(markdown, /改为 superseded/u, 'nothing is superseded')
-  assert.match(markdown, /确认是唯一写入点：批准会写入候选/u)
+  assert.match(
+    markdown,
+    /\n## Effect\n\nThe candidate is written as a separate new note\nNo existing note is changed/u,
+  )
+  assert.doesNotMatch(markdown, /Current target body excerpt/u, 'no create-separate target excerpt')
+  assert.doesNotMatch(markdown, /to superseded/u, 'nothing is superseded')
+  assert.match(markdown, /Confirm is the only write: approving writes the candidate/u)
   assert.equal(stub.calls.details[0].binding, BINDING, 'the read is binding-first')
 
   const confirmed = await confirmPanelAction({ token: preview.token, ...env })
@@ -1388,7 +1414,7 @@ test('the preview refuses an operation this build cannot execute', async () => {
     args: { proposalId: PROPOSAL_ID },
     ...panelEnv(foreign),
   })
-  assert.match(rejection.preview.markdown, /只把候补记录标记为已拒绝/u)
+  assert.match(rejection.preview.markdown, /Only the candidate record is marked rejected/u)
 
   // A non-plain operation (an array) is not an operation at all: the single
   // review-only rule refuses apply instead of promising a candidate write.
@@ -1407,8 +1433,8 @@ test('the preview refuses an operation this build cannot execute', async () => {
     args: { proposalId: PROPOSAL_ID },
     ...panelEnv(corrupt),
   })
-  assert.doesNotMatch(corruptRejection.preview.markdown, /候选正文/u)
-  assert.match(corruptRejection.preview.markdown, /不写入任何笔记/u)
+  assert.doesNotMatch(corruptRejection.preview.markdown, /Candidate body/u)
+  assert.match(corruptRejection.preview.markdown, /writes no note/u)
 })
 
 test('confirm applies the proposal once and a replay returns the recorded result', async () => {
@@ -1685,15 +1711,15 @@ test('a long candidate body is clipped with an explicit marker inside both ceili
   const markdown = preview.preview.markdown
   assert.ok(markdown.length <= 24_000, 'document <= 24000 chars: ' + markdown.length)
   assert.ok(previewWireBytes(preview) <= 8 * 1024, 'preview answer <= 8 KiB')
-  assert.match(markdown, /…（已截断）/u, 'a clipped body says so')
+  assert.match(markdown, /… \(truncated\)/u, 'a clipped body says so')
   const section = candidateSectionOf(markdown)
   assert.ok(
-    [...section].length <= 5_500 + [...'…（已截断）'].length,
+    [...section].length <= 5_500 + [...'… (truncated)'].length,
     'the candidate body keeps its 5500-character cap: ' + section.length,
   )
   assert.match(markdown, /B{100}/u, 'the target excerpt survives a long candidate')
-  const targetSection = markdown.split('## 影响\n\n')[1]
-  assert.match(targetSection, /目标笔记当前正文摘录/u)
+  const targetSection = markdown.split('## Effect\n\n')[1]
+  assert.match(targetSection, /Current target body excerpt/u)
 })
 
 test('a CJK candidate body is trimmed by bytes before the target body is touched', async () => {
@@ -1728,7 +1754,7 @@ test('a CJK candidate body is trimmed by bytes before the target body is touched
     [...section].length < 3_000,
     'the candidate body is trimmed far below its character cap to fit bytes: ' + section.length,
   )
-  assert.match(markdown, /…（已截断）/u)
+  assert.match(markdown, /… \(truncated\)/u)
   assert.match(markdown, new RegExp(targetBody.slice(0, 40), 'u'), 'the target excerpt survives')
 })
 
@@ -1770,15 +1796,15 @@ test('an unterminated candidate fence is closed before the document framing', as
       inCode = !inCode
       continue
     }
-    if (inCode && /^## (?:来源|影响)$/u.test(line)) framed.push(line)
-    if (inCode && line.startsWith('确认是唯一写入点')) framed.push(line)
-    if (inCode && line.startsWith('目标笔记当前正文摘录')) framed.push(line)
+    if (inCode && /^## (?:Sources|Effect)$/u.test(line)) framed.push(line)
+    if (inCode && line.startsWith('Confirm is the only write')) framed.push(line)
+    if (inCode && line.startsWith('Current target body excerpt')) framed.push(line)
   }
   assert.deepEqual(framed, [], 'no host framing line renders inside the candidate code block')
   assert.equal(inCode, false, 'the document ends outside every fence')
   assert.match(
     markdown,
-    /## 候选正文\n\n# 标题\n\n说明\n\n```js\nconst unfinished = 1\n```\n\n## 来源/u,
+    /## Candidate body\n\n# 标题\n\n说明\n\n```js\nconst unfinished = 1\n```\n\n## Sources/u,
     'the one appended line closes the body fence without rewriting the body',
   )
 
@@ -1800,7 +1826,7 @@ test('an unterminated candidate fence is closed before the document framing', as
     2,
     'a balanced body keeps exactly its own fences',
   )
-  assert.match(balancedMarkdown, /```\ncode\n```\n\n## 来源/u)
+  assert.match(balancedMarkdown, /```\ncode\n```\n\n## Sources/u)
 })
 
 test('a record with no sources renders the explicit no-sources line', async () => {
@@ -1812,12 +1838,12 @@ test('a record with no sources renders the explicit no-sources line', async () =
   })
   assert.match(
     preview.preview.markdown,
-    /## 来源\n\n（没有记录来源）\n/u,
+    /## Sources\n\n\(no recorded sources\)\n/u,
     'an empty source list says so instead of rendering a blank section',
   )
   assert.equal(
-    preview.preview.facts.find((fact) => fact.label === '来源').value,
-    '0 个来源，其中 0 个匹配',
+    preview.preview.facts.find((fact) => fact.label === 'Sources').value,
+    '0 sources, 0 matching',
   )
 })
 
@@ -1850,14 +1876,17 @@ test('the preview document bounds its source lines and masks an absolute home pa
     ...panelEnv(stub),
   })
   const markdown = preview.preview.markdown
-  const sourceLines = markdown.split('## 来源\n\n')[1].split('\n\n## 影响')[0].split('\n')
+  const sourceLines = markdown.split('## Sources\n\n')[1].split('\n\n## Effect')[0].split('\n')
   assert.ok(
     sourceLines.length <= 9,
     'at most eight source lines plus the remainder: ' + sourceLines.length,
   )
-  assert.match(sourceLines.join('\n'), /还有 2 个来源/u)
-  assert.match(sourceLines.join('\n'), /✔ Projects\/demo--11111111\/Decisions\/0\.md — 匹配/u)
-  assert.match(sourceLines.join('\n'), /✘ Projects\/demo--11111111\/Decisions\/1\.md — 已变或缺失/u)
+  assert.match(sourceLines.join('\n'), /2 more sources/u)
+  assert.match(sourceLines.join('\n'), /✔ Projects\/demo--11111111\/Decisions\/0\.md — matches/u)
+  assert.match(
+    sourceLines.join('\n'),
+    /✘ Projects\/demo--11111111\/Decisions\/1\.md — changed or missing/u,
+  )
   assert.equal(markdown.includes(homedir()), false, 'no absolute home path reaches the wire')
   assert.match(markdown, /~\/Documents\/knowledge/u)
 })
