@@ -16,5 +16,5 @@
 # Both files are English now; the historical README.zh.md name is retained for path
 # compatibility, and its legacy link anchors are preserved in README.zh.md.
 
-README.md: 8cc18c2a27a9cdcd29d3e3c04cb6ef9c4a1f0b6b
-README.zh.md: b3d4c075ea82a51ad43d5dc738d403566de8c487
+README.md: ad94d59c00ba460a497dafbdc864e2d507170499
+README.zh.md: 99e00debea5e5091979f9566934922bf03747a18

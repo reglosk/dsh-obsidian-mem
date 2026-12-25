@@ -4,6 +4,8 @@
 
 `3.0.0` · MIT · Node `>=22.22.2` · DSH `>=0.1.5-rc.2` · two runtime dependencies (`@deepseek-ai/schemastery`, `yaml`) · Obsidian optional
 
+**New here?** Start with [Getting Started](#getting-started).
+
 ---
 
 ## What it is
@@ -283,53 +285,224 @@ sequenceDiagram
 
 ---
 
-## Quick start
+<a id="quick-start"></a>
 
-### Requirements
+## Getting Started
 
-| Dependency | Requirement | Basis |
+This walkthrough takes a fresh clone of this repository to the DSH host plugin running in a local `web` profile. It covers the primary DSH adapter. This DSH adapter has no standalone server and no `npm start`; it runs inside DeepSeek Harness. Obsidian is optional.
+
+<a id="requirements"></a>
+
+### Prerequisites
+
+| Requirement | Version or state | Check | Notes |
+|---|---|---|---|
+| Node.js | `>=22.22.2`; also supported by your DSH release | `node --version` | The plugin needs the FTS5-enabled `node:sqlite`. DSH `0.3.0-rc.4` itself requires Node `^24.22.3 || >=26.13.1`; the walkthrough uses Node `26.15.1`. |
+| npm | Bundled with Node | `npm --version` | Installs this checkout's dependencies and runs the test suite. |
+| Git | Any current release | `git --version` | Needed to clone the repository and for implicit project binding. |
+| DSH CLI | `>=0.1.5-rc.2` (declared in `engines.dsh`) | `dsh --version` | The walkthrough uses DSH `0.3.0-rc.4`. The `dsh` command must be on `PATH`. |
+| DSH model route | Configured | Start a normal DSH session | The plugin uses the host model for distillation by default. No separate plugin account or API key is required. |
+| Vault directory | Dedicated local directory | `echo "$HOME"` | Do not use a cloud-managed directory. iCloud and CloudStorage paths are refused. |
+| Obsidian | Optional | — | The vault is plain Markdown; reading and writing work without Obsidian. |
+| `dsh-better-sidebar` | Optional: `0.36.0` for DSH 0.3.x | — | Provides the in-DSH sidebar Memory panel and settings section. The six `mem_*` tools work without it. |
+
+The plugin itself requires no account and no mandatory environment variable. `DSH_HOME` defaults to `~/.dsh`. Optional remote distillation and retrieval use environment-variable names that you configure through `distill.apiKeyEnv` and `retrievalProvider.apiKeyEnv`; store the secret in the environment and put only its variable name in the configuration.
+
+The shell blocks below use POSIX syntax. On Windows, run them in Git Bash or WSL.
+
+The commands reuse three shell variables. Set them once in the terminal that runs this walkthrough; replace the default values if your setup differs.
+
+```sh
+export DSH_HOME="${DSH_HOME:-$HOME/.dsh}"
+PROFILE=web
+VAULT_PATH="$HOME/Documents/dsh-memory"
+```
+
+| Variable | Default | Replace with |
 |---|---|---|
-| Node | `>=22.22.2` | 22.13.0 has `node:sqlite` but no FTS5; 22.22.2 and 25.9.0 are tested; 22.14–22.21 are untested |
-| DSH | `>=0.1.5-rc.2` (declared in `engines.dsh`) | verified on 0.1.5-rc.2 through 0.2.1-rc.5; installed hosts do not read this field, it is a declaration |
-| Obsidian | optional | the vault is a plain directory; read/write works without Obsidian |
-| OS | Windows / macOS / Linux | CI covers Ubuntu and Windows; macOS uses the same portable path. The curation-review `O_NOFOLLOW` protection is macOS/Linux-only; reads and writes are unaffected |
+| `DSH_HOME` | `$HOME/.dsh` | The DSH data home used by your DSH installation. |
+| `PROFILE` | `web` | The web profile that will host the plugin. |
+| `VAULT_PATH` | `$HOME/Documents/dsh-memory` | A dedicated, local vault directory. |
 
-### Five-minute install
+<a id="five-minute-install"></a>
 
-1. **Choose a dedicated vault directory** on a local disk (iCloud / cloud-storage paths are refused), not inside your personal knowledge base.
-2. **Verify on a throwaway profile first**:
+### Installation
 
-   ```sh
-   export DSH_HOME=$(mktemp -d)
-   dsh plugin --profile memcheck add github:bonerush/dsh-obsidian-mem
-   dsh --profile memcheck --dump-config | grep -n obsidian-mem
-   ```
-
-   Expected: `- id: obsidian-mem` and `name: dsh-obsidian-mem`. Pin production to a commit: `...add github:bonerush/dsh-obsidian-mem#<commit>`.
-
-3. **Install into the profile you actually use**:
+1. **Clone the repository.**
 
    ```sh
-   dsh plugin --profile web add github:bonerush/dsh-obsidian-mem
+   git clone --branch doc/english-conversion \
+     https://github.com/reglosk/dsh-obsidian-mem.git
+   cd dsh-obsidian-mem
    ```
 
-   For a local checkout use `"link:$PWD"` as the dependency.
+   This branch carries the English conversion in this fork. If the conversion has been merged into your fork's default branch, omit `--branch doc/english-conversion` and use that fork's URL. If you already have a clone on the English branch, keep using it and skip to the next step.
 
-4. **Fully restart DSH** (plugins load once per process), then open a new session.
-5. **Open the vault directory in Obsidian** as a vault. The plugin creates the project directory on the first write; it never edits existing notes or the type registry, and only runs `git init` on a directory it just created (and never commits).
+2. **Install the Node dependencies.**
 
-### Verify it works
+   ```sh
+   npm ci
+   ```
 
-| Check | Expected |
-|---|---|
-| Plugin mounted | an `obsidian-mem` row in the plugin list |
-| Project bound | the first `mem_write` / `mem_log` binds a pointerless Git repo; reads never auto-bind; a non-Git directory stays read-only until an explicit `mem_admin` bind |
-| Brief injected | once per session, ≤`briefBudgetChars` |
-| Hot continuation | ≤2 automatic continuations, without changing the session generation |
-| Convention preview | rotates from a persisted anchor; a 176-convention vault is fully visible across session starts |
-| Recall | at most 3 matching notes per turn, ≤900 code points |
-| CJK search | single-character and multi-character CJK queries both hit |
-| Vault files | real Markdown you can open, not a database export |
+   Run this before linking the checkout into DSH: the local link resolves the plugin's runtime dependencies from this checkout's `node_modules`.
+
+3. **Install the plugin into the DSH profile.**
+
+   ```sh
+   dsh plugin --profile "$PROFILE" add "link:$PWD"
+   ```
+
+   `dsh plugin` initializes a shipped `web` profile if it does not exist yet. The local `link:` keeps the installed plugin tied to this checkout. The command can print peer-dependency warnings for `@deepseek-ai/*` packages and for the optional sidebar; see Troubleshooting. Success is the plugin appearing in the profile check under Verification.
+
+4. **Optional: install the sidebar panel.**
+
+   ```sh
+   dsh plugin --profile "$PROFILE" add dsh-better-sidebar@0.36.0
+   ```
+
+   `dsh-better-sidebar` is the optional peer that renders the Memory sidebar panel and the plugin's settings section. Version `0.36.0` requires DSH 0.3.x. On another DSH release, install the sidebar version that supports that release. The memory tools work without this package.
+
+**Alternative: install directly from Git (no checkout).** If you only want to run the plugin and do not need a local checkout, skip steps 1–3 and run:
+
+```sh
+dsh plugin --profile "$PROFILE" add \
+  github:reglosk/dsh-obsidian-mem#doc/english-conversion
+```
+
+The package manager installs the runtime dependencies; `npm ci` is only needed for development and tests. If you want the sidebar, also run the optional command in step 4. The remaining examples use this checkout as the workspace; if you did not clone it, use your own repository as the DSH workspace and expect that project's directory and `projectId` instead.
+
+### Initialization
+
+1. **Create the vault directory.**
+
+   ```sh
+   mkdir -p "$VAULT_PATH"
+   ```
+
+   Use a dedicated directory on a local disk. The plugin writes project directories and `_meta/` into this vault root, so do not point it at an existing personal Obsidian vault. The plugin can also create a missing vault itself; explicitly creating the directory is fine. If you want Git to version this directory, run `git init "$VAULT_PATH"` yourself, because the default `initGitOnCreate` only initializes a directory that the plugin creates.
+
+2. **Set `vaultPath` in the DSH profile.**
+
+   Open `$DSH_HOME/profiles/$PROFILE/cordis.patch.yml` (the install command created it) and add this item to the YAML list. If the file already contains an `obsidian-mem` item, merge these fields into it instead of adding a second item.
+
+   ```yaml
+   - id: obsidian-mem
+     name: dsh-obsidian-mem
+     disabled: false
+     config:
+       vaultPath: "<VAULT_PATH>"
+   ```
+
+   Replace `<VAULT_PATH>` with the value of `$VAULT_PATH`; keep the quotes. A `~` path is also accepted. This is the only value required for a first install; the plugin schema fills the other defaults. A `config` block replaces the whole config object for this row, so if this profile already sets other `obsidian-mem` fields, keep them in the block as well. The same setting can be changed from the plugin settings page when the sidebar is installed.
+
+3. **Optional safety step: enable dry-run first.**
+
+   Automatic distillation writes notes after turns end. To observe the pipeline first, add this inside the same `config` block and restart DSH:
+
+   ```yaml
+       distill:
+         dryRun: true
+   ```
+
+   While `dryRun` is `true`, automatic distillation writes receipts, not notes. Explicit `mem_write` calls still write. After you are satisfied with the setup, set `dryRun` to `false` or remove the field and restart DSH.
+
+4. **Check the project binding.**
+
+   This repository already contains `.obsidian-mem` at its root, with the stable `projectId` used by this project. Do not replace it, copy it from another project, or edit its `projectId`. The plugin recognizes this binding when a session starts. For a different Git repository, open that repository as the DSH workspace: the first successful write creates its `.obsidian-mem`. For a non-Git directory, ask the agent to call `mem_admin(action="bind", mode="local")` after the user chooses to bind. Reads never create a binding.
+
+5. **Open the vault in Obsidian (optional).**
+
+   In Obsidian choose **Open folder as vault** and select `$VAULT_PATH`. The project directory and its Markdown notes appear after the first write.
+
+### Running the Project
+
+1. **Stop any running DSH host.** A fresh process must load the new host rows and client bundles. In the terminal running DSH, press `Ctrl+C`; in DSH Desktop, quit the app.
+
+2. **Start DSH from the repository root.**
+
+   ```sh
+   dsh --profile "$PROFILE" --host 127.0.0.1 --port 3080
+   ```
+
+   Use `--no-open` if the machine has no browser or you want to open the URL manually. To use another free port, replace `3080`.
+
+3. **Confirm a successful start.** The terminal prints a line beginning with `dsh web:` followed by a URL. Open that URL, or `http://127.0.0.1:3080` when you used this command exactly. The browser opens the DSH Web UI by default. The DSH process stays in the foreground; keep the terminal open while you work.
+
+4. **Open a new session in the `dsh-obsidian-mem` workspace.** The plugin is active in that session. Its English brief and six `mem_*` tools are available to the agent. With `dsh-better-sidebar` installed, the sidebar also shows the Memory panel.
+
+<a id="verify-it-works"></a>
+
+### Verification
+
+1. **Confirm the plugin is mounted in the profile.**
+
+   ```sh
+   dsh --profile "$PROFILE" --dump-config | grep -n -A2 -B1 obsidian-mem
+   ```
+
+   Expected output includes:
+
+   ```text
+   # == dsh-obsidian-mem
+   - id: obsidian-mem
+     name: dsh-obsidian-mem
+   ```
+
+   If the profile row is absent or disabled, see Troubleshooting before starting a session.
+
+2. **Confirm the web endpoint.** The URL printed by the start command loads the DSH Web UI. A failed bind or an unreadable port is covered in Troubleshooting.
+
+3. **Confirm the project brief.** In a new DSH session opened in this repository, send the agent:
+
+   ```text
+   Call mem_brief and show its status, charCount, and indexState.
+   ```
+
+   Expected: the result is not `unbound`; the text names the project directory `Projects/dsh-obsidian-mem--05025725` (or the resolved directory shown for your binding), and `indexState.status` becomes `ready` after the initial scan. An `unbound` result means the session is not at the repository root or the plugin did not load.
+
+4. **Write and verify the first memory.** Send the agent:
+
+   ```text
+   Use mem_write to save a convention titled "Getting Started check" with body "The memory plugin is installed and running."
+   ```
+
+   Expected: `mem_write` returns a success result with a vault-relative path. The note appears under `$VAULT_PATH/Projects/dsh-obsidian-mem--05025725/Conventions/`. List the vault:
+
+   ```sh
+   find "$VAULT_PATH/Projects" -maxdepth 4 -type f -name '*.md' | sort
+   ```
+
+   With `dsh-better-sidebar` installed, the same note is visible in the Memory panel's Overview/Search views.
+
+5. **Run the automated checks.**
+
+   ```sh
+   env -u DSH_PROFILE npm test
+   ```
+
+   Expected: a summary with zero failures; platform-specific cases may be reported as skipped. This is the full suite; the `env -u` removes an inherited `DSH_PROFILE` that would make three configuration-inheritance tests read the live host profile. The full release gate is `env -u DSH_PROFILE npm run check`; it also builds and verifies the package tarball.
+
+### Troubleshooting
+
+| # | Symptom or error | Likely cause | Fix |
+|---:|---|---|---|
+| 1 | `node` or `npm` not found, or an unsupported Node version | Node.js is missing or too old for the plugin or DSH | Install Node `>=22.22.2` and a version accepted by your DSH release, open a new terminal, then check `node --version`. |
+| 2 | `dsh` not found, or DSH reports an engine/peer incompatibility | The DSH CLI is not on `PATH` or the DSH release is outside the declared range | Install the DSH CLI, then check `dsh --version`. Use a DSH release that satisfies the plugin's `engines.dsh` (`>=0.1.5-rc.2`) and the compatible `dsh-better-sidebar` release. |
+| 3 | `dsh plugin` fails with `EACCES`, `EROFS`, or "read-only file system" | The profile under `$DSH_HOME` is not writable from this shell | Run from a normal shell with write access to `$DSH_HOME`, or point both the install and the launch at a writable `DSH_HOME`. |
+| 4 | DSH starts, but the session has no `mem_*` tools | The plugin was installed into a different profile, is disabled, or the session predates the install | Check the profile with `dsh --profile "$PROFILE" --dump-config \| grep -n obsidian-mem`; enable the `obsidian-mem` row in Plugins or set `disabled: false` in its profile patch; restart DSH and open a new session. |
+| 5 | `EADDRINUSE` or "address already in use" when starting DSH | Another DSH host is using the port | Stop the other host or start with another port, for example `dsh --profile "$PROFILE" --port 3085`. Open the URL printed for that port. |
+| 6 | DSH starts, but there is no Memory sidebar tab | `dsh-better-sidebar` is not installed, or its client bundle has not loaded | Install it with `dsh plugin --profile "$PROFILE" add dsh-better-sidebar@0.36.0`, restart DSH, and refresh the page. The tools remain usable without the panel. |
+| 7 | `vault-cloud-managed`, a symlink rejection, or a read-only vault error | `vaultPath` points at a cloud-managed, symlinked, or unwritable directory | Move the vault to a local disk, correct `vaultPath`, and restart DSH. |
+| 8 | `mem_brief` says `unbound`, or a write is rejected with `no-git-root` / `no-pointer` | The session is not at the repository root, or the directory has no binding | Start the session in the Git repository root and perform the first write. For a non-Git directory, use `mem_admin(action="bind", mode="local")`. Reads never bind. |
+| 9 | The profile rejects a key as unknown or invalid YAML | A typo, wrong indentation, or unsupported config key | Fix the YAML and use keys from the Configuration table. The profile file must remain a YAML list. |
+| 10 | Automatic distillation writes no notes after turns | `distill.dryRun` is still `true` | Set `dryRun` to `false` or remove it from the config block and restart DSH. Explicit `mem_write` calls still work while dry-run is on. |
+| 11 | `npm test` reports configuration-inheritance failures while running inside DSH | The shell inherited `DSH_PROFILE` (and profile overrides) from the live host | Run `env -u DSH_PROFILE npm test` in a normal shell. The test runner already isolates `DSH_HOME`. |
+| 12 | Remote distillation or retrieval fails with a credential/provider error | The environment variable named by `distill.apiKeyEnv` or `retrievalProvider.apiKeyEnv` is missing or empty | Export the variable before starting DSH. Keep the secret out of `cordis.patch.yml`; the config stores only the variable name. |
+| 13 | `pnpm` prints unresolved peer-dependency warnings for the linked plugin or the sidebar | A local `link:` install cannot resolve host peers from the checkout; DSH supplies its host packages from its own installation, and the sidebar is optional | If the command exited 0 and the plugin row appears, continue. Install `dsh-better-sidebar` separately for the UI. If DSH reports a real load error or an engine refusal, use a DSH release compatible with the plugin's `engines.dsh` and peer ranges. |
+| 14 | `pnpm` prints `Packages awaiting approval: dsh-obsidian-mem ... skills` | pnpm is asking for explicit review of an install-time item for the linked package | In the tested checkout the plugin loads and the bundled skill syncs without approving this item. Review it with `pnpm approve` in `$DSH_HOME/profiles/$PROFILE` if you want to grant it; never approve scripts you have not inspected. The authoritative check remains the plugin row and live `mem_*` tools. |
+| 15 | DSH cannot start a session or answer, or automatic distillation stays deferred with no model | The DSH profile has no usable model route | Configure a model/account in DSH and verify a normal session works. The plugin's tools still work manually; automatic distillation needs the host model or an explicit HTTP model route. |
+
+For runtime failures after setup (write conflicts, pending jobs, hot-layer limits), see [Failure recovery](#failure-recovery) below.
 
 ---
 
